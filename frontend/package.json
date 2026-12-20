@@ -1,0 +1,10 @@
+{
+  "name": "frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node -e \"console.log('frontend: chua co (D thay the o D0a)')\"",
+    "test": "node -e \"console.log('frontend: chua co test')\"",
+    "test:e2e": "node -e \"console.log('frontend: chua co test e2e')\""
+  }
+}
