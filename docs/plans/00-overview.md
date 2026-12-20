@@ -19,7 +19,7 @@
 - Chỗ giữ tạm mặc định 15 phút; hủy hồ sơ `APPROVED` chỉ khi còn ≥ 24 giờ; email gửi lần đầu trong 5 phút, thử lại tối đa 3 lần (tổng 4), cách nhau 10, 20, 30 phút.
 - Mã hồ sơ `HS-YYYY-MM-NNNNN`; mật khẩu ≥ 8 ký tự có chữ hoa, chữ số, ký tự đặc biệt; chuỗi thường ≤ 100 ký tự, chuỗi mô tả/lý do ≤ 500 ký tự.
 - Mã lỗi API: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `STALE_VERSION`, `UNDETERMINED`, kèm `correlationId`.
-- Commit theo Conventional Commits bằng tiếng Anh (`feat(booking): add hold expiry worker`); nhánh `feature/<mô-đun>-<việc>`; hợp nhất bằng pull request có người khác duyệt; không commit bí mật, `.env` ngoài Git.
+- Commit theo Conventional Commits bằng tiếng Anh (`feat(booking): add hold expiry worker`); một issue một nhánh `feature/<phần>-<tên issue>`; hợp nhất bằng pull request có người khác duyệt; không commit bí mật, `.env` ngoài Git.
 - Không thêm chức năng ngoài spec; không sửa file của người khác (xem "Quyền sở hữu thư mục").
 
 ---
@@ -140,7 +140,8 @@ Mỗi test tự động đặt tên theo mẫu `TC-xx: <tên test case>` trong t
 
 ## 6. Git và duyệt chéo
 
-- Một nhánh một task: `feature/<phần>-<mã task>`, ví dụ `feature/db-a3-account-migration`.
+- Một issue một nhánh: `feature/<phần>-<tên issue>`, ví dụ `feature/db-migration-seed` cho issue "Migration và dữ liệu mẫu". Các task trong issue được commit lần lượt trên nhánh đó (mỗi task ít nhất một commit, ghi mã task trong phạm vi commit, ví dụ `feat(db): add rooms schema (A4)`).
+- Một issue một pull request. Pull request ghi `Closes #<số issue>`; khi issue gồm nhiều task, cập nhật ô tick từng task trong issue khi xong.
 - Người duyệt: A↔B, B↔C, C↔D, D↔A (người dùng kết quả của task đó duyệt trước; hai người cùng hợp đồng duyệt hợp đồng).
 - Hợp nhất vào `main` khi test của task và test của toàn workspace đều qua (`npm test`).
 - Không rebase nhánh người khác; xung đột thì người đến sau xử lý.
