@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Environment (giữ lại .env.example)
+.env
+.env.*
+!.env.example
+
+# Test và build output
+coverage/
+dist/
+playwright-report/
+test-results/
