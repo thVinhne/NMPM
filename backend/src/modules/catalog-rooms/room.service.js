@@ -15,7 +15,7 @@ export async function save({ client, db, log }, table, id, input) {
   const before = id ? required(await repo.get(client, table, id, true)) : null;
   if (table === 'room') {
     if (before) checkVersion(before, input.version);
-    const merged = { ...before, ...input };
+    const merged = { status: 'ACTIVE', ...before, ...input };
     if (merged.status === 'OUT_OF_SERVICE' && !merged.outOfServiceReason) {
       throw new AppError('VALIDATION_ERROR', 400, 'Cần lý do ngừng hoạt động', {
         fields: [{ path: 'outOfServiceReason', message: 'Thiếu lý do' }],

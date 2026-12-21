@@ -20,7 +20,8 @@ it('validates rooms, reports conflicts, and retains inactive equipment', async (
   const create = changes => admin.post(rooms).send({ ...input(), ...changes });
   await create({ capacity: 0 }).expect(400);
   await create({ status: 'OUT_OF_SERVICE' }).expect(400);
-  const { body: room } = await create().expect(201);
+  const { body: room } = await create({ outOfServiceReason: 'Lý do cũ' }).expect(201);
+  expect(room).toMatchObject({ status: 'ACTIVE', outOfServiceReason: null });
   expect((await create().expect(409)).body.error.code).toBe('CONFLICT');
   const path = rooms + '/' + room.id;
   const { body: item } = await admin.post('/api/equipment').send({ name: 'Máy chiếu' }).expect(201);
