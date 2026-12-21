@@ -24,3 +24,99 @@ export async function createAccount(overrides = {}) {
   );
   return rows[0];
 }
+
+const BUILDING_CODES = { D: 'D', E: 'E', F: 'F', G: 'G', NDH: 'NĐH' };
+let roomSeq = 0;
+let equipmentSeq = 0;
+
+/** Cơ sở Linh Trung, 5 tòa, hai dòng day_part, một quản trị viên, app_config 15 phút. */
+export async function createBaseData() {
+  const admin = await createAccount({ role: 'ADMIN' });
+  const { rows: campus } = await query(
+    "INSERT INTO campus (code, name) VALUES ('LT', 'Cơ sở Linh Trung') RETURNING id",
+  );
+  const campusId = campus[0].id;
+  const buildingIds = {};
+  for (const [key, code] of Object.entries(BUILDING_CODES)) {
+    const { rows } = await query(
+      'INSERT INTO building (campus_id, code, name) VALUES ($1, $2, $3) RETURNING id',
+      [campusId, code, `Dãy ${code}`],
+    );
+    buildingIds[key] = rows[0].id;
+  }
+  await query(
+    `INSERT INTO day_part (code, start_time, end_time)
+     VALUES ('MORNING', '07:30', '11:50'), ('AFTERNOON', '12:40', '17:00')`,
+  );
+  await query(
+    "INSERT INTO app_config (key, value_minutes, updated_by) VALUES ('HOLD_MINUTES', 15, $1)",
+    [admin.id],
+  );
+  return { campusId, buildingIds, adminId: admin.id };
+}
+
+export async function createRoom({ code, buildingId, capacity = 50, floor = 1, status } = {}) {
+  roomSeq += 1;
+  const roomCode = code ?? `R${roomSeq}`;
+  const { rows } = await query(
+    `INSERT INTO room (building_id, code, name, floor, capacity${status ? ', status, out_of_service_reason' : ''})
+     VALUES ($1, $2, $3, $4, $5${status ? ", $6, $7" : ''})
+     RETURNING id, code`,
+    [
+      buildingId,
+      roomCode,
+      `Phòng ${roomCode}`,
+      floor,
+      capacity,
+      ...(status ? [status, status === 'OUT_OF_SERVICE' ? 'Đang sửa chữa' : null] : []),
+    ],
+  );
+  return rows[0];
+}
+
+export async function createEquipment(name) {
+  equipmentSeq += 1;
+  const { rows } = await query('INSERT INTO equipment (name) VALUES ($1) RETURNING id', [
+    name ?? `Thiết bị ${equipmentSeq}`,
+  ]);
+  return rows[0];
+}
+
+export async function setRoomEquipment(roomId, items) {
+  await query('DELETE FROM room_equipment WHERE room_id = $1', [roomId]);
+  for (const { equipmentId, quantity } of items) {
+    await query('INSERT INTO room_equipment (room_id, equipment_id, quantity) VALUES ($1, $2, $3)', [
+      roomId,
+      equipmentId,
+      quantity,
+    ]);
+  }
+}
+
+export async function createCoverage(roomId, dateStr, { classComplete = true, examComplete = true } = {}) {
+  await query(
+    `INSERT INTO schedule_coverage (room_id, date, class_complete, exam_complete)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (room_id, date) DO UPDATE
+       SET class_complete = EXCLUDED.class_complete, exam_complete = EXCLUDED.exam_complete`,
+    [roomId, dateStr, classComplete, examComplete],
+  );
+}
+
+export async function createSchedule({ roomId, kind = 'CLASS', startsAt, endsAt }) {
+  const { rows } = await query(
+    `INSERT INTO class_exam_schedule (room_id, kind, content, starts_at, ends_at)
+     VALUES ($1, $2, 'Lịch test', $3, $4) RETURNING id`,
+    [roomId, kind, startsAt, endsAt],
+  );
+  return rows[0];
+}
+
+export async function createBlock({ roomId, blockType = 'MAINTENANCE', startsAt, endsAt }) {
+  const { rows } = await query(
+    `INSERT INTO room_block (room_id, block_type, reason, starts_at, ends_at)
+     VALUES ($1, $2, 'Khoảng chặn test', $3, $4) RETURNING id`,
+    [roomId, blockType, startsAt, endsAt],
+  );
+  return rows[0];
+}
