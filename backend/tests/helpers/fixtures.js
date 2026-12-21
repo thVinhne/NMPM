@@ -1,4 +1,4 @@
-import { query } from '../../src/config/db.js';
+import { query, withTransaction } from '../../src/config/db.js';
 
 /** Băm bcrypt (cost 4) cố định của mật khẩu thô Abc@12345, dùng chung cho mọi tài khoản test. */
 export const TEST_PASSWORD = 'Abc@12345';
@@ -119,4 +119,91 @@ export async function createBlock({ roomId, blockType = 'MAINTENANCE', startsAt,
     [roomId, blockType, startsAt, endsAt],
   );
   return rows[0];
+}
+
+let requestSeq = 0;
+
+/** Mã buổi suy ra từ giờ địa phương của $n (đã ép ::timestamptz). */
+const dayPartSql = (n) =>
+  `(CASE WHEN ($${n}::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::time < '12:00' THEN 'MORNING' ELSE 'AFTERNOON' END)`;
+
+/** Chỗ giữ tạm (TEMP_HOLD) chưa gắn hồ sơ. */
+export async function createHold({
+  roomId,
+  applicantId,
+  startsAt,
+  endsAt,
+  holdExpiresAt,
+  dayPartCode,
+  attendeeCount = 30,
+}) {
+  const { rows } = await query(
+    `INSERT INTO room_booking
+       (room_id, applicant_id, day_part_code, attendee_count, starts_at, ends_at, status, hold_expires_at)
+     VALUES ($1, $2, COALESCE($3, ${dayPartSql(5)}), $4, $5::timestamptz, $6::timestamptz, 'TEMP_HOLD', $7)
+     RETURNING id`,
+    [roomId, applicantId, dayPartCode ?? null, attendeeCount, startsAt, endsAt, holdExpiresAt],
+  );
+  return rows[0];
+}
+
+/**
+ * Hồ sơ kèm room_booking tương ứng, trong một giao dịch:
+ * PENDING → REQUEST_HOLD, APPROVED → APPROVED, trạng thái khác → RELEASED.
+ */
+export async function createRequest({
+  applicantId,
+  roomId,
+  startsAt,
+  endsAt,
+  status = 'PENDING',
+  code,
+  attendeeCount = 30,
+}) {
+  requestSeq += 1;
+  const bookingStatus = { PENDING: 'REQUEST_HOLD', APPROVED: 'APPROVED' }[status] ?? 'RELEASED';
+  const rejected = status === 'REJECTED';
+  return withTransaction(async (client) => {
+    const { rows: req } = await query(
+      `INSERT INTO booking_request
+         (code, operation_id, request_fingerprint, applicant_id, initial_room_id, current_room_id,
+          unit_name, activity_name, purpose, attendee_count, day_part_code, starts_at, ends_at,
+          status, reject_reason_type, reject_reason)
+       VALUES ($1, gen_random_uuid(), $2, $3, $4, $4, 'Đơn vị test', 'Hoạt động test', 'Mục đích test',
+               $5, ${dayPartSql(6)}, $6::timestamptz, $7::timestamptz, $8, $9, $10)
+       RETURNING id`,
+      [
+        code ?? `HS-TEST-${String(requestSeq).padStart(5, '0')}`,
+        `fp-${requestSeq}`,
+        applicantId,
+        roomId,
+        attendeeCount,
+        startsAt,
+        endsAt,
+        status,
+        rejected ? 'OTHER' : null,
+        rejected ? 'Từ chối test' : null,
+      ],
+      client,
+    );
+    const requestId = req[0].id;
+    const { rows: booking } = await query(
+      `INSERT INTO room_booking
+         (room_id, applicant_id, request_id, day_part_code, attendee_count, starts_at, ends_at, status, ended_at)
+       VALUES ($1, $2, $3, ${dayPartSql(4)}, $5, $4::timestamptz, $6::timestamptz, $7, $8)
+       RETURNING id`,
+      [
+        roomId,
+        applicantId,
+        requestId,
+        startsAt,
+        attendeeCount,
+        endsAt,
+        bookingStatus,
+        bookingStatus === 'RELEASED' ? new Date() : null,
+      ],
+      client,
+    );
+    return { requestId, bookingId: booking[0].id };
+  });
 }
