@@ -1,7 +1,8 @@
 import { AppError } from '../../common/errors.js';
-import { dayDiff, localDateString } from '../../common/tz.js';
+import { localDateString } from '../../common/tz.js';
 import { checkVersion, required } from './room.service.js';
-import { convertSlots, expandWeekly } from './slot-conversion.js';
+import { convertSlots } from './slot-conversion.js';
+import { addsBusyTime, checkImpact, record, weeklyRanges } from './impact.service.js';
 import * as repo from './schedule.repository.js';
 
 export async function confirm({ client, db, log }, data) {
@@ -38,19 +39,25 @@ export async function write(ctx, table) {
   }
   const data = { ...before, ...input };
   const { startsAt, endsAt } = interval(data, isClass);
-  const first = localDateString(startsAt);
+  const ranges = weeklyRanges({ roomId, startsAt, endsAt }, input.repeatWeeks);
+  // A withdrawal, shorter interval or description edit requires no confirmation.
+  const affected = addsBusyTime(before, { startsAt, endsAt, active: data.active })
+    ? await checkImpact(ctx, ranges) : new Set();
   const items = [];
-  for (const date of expandWeekly(first, input.repeatWeeks ?? 1)) {
-    const offset = dayDiff(first, date) * 86400000;
-    const saved = await repo.save(client, table, {
-      ...data, startsAt: new Date(+startsAt + offset), endsAt: new Date(+endsAt + offset),
-    });
+  let impactEventId;
+  for (const range of ranges) {
+    const saved = await repo.save(client, table, { ...data, ...range });
     if (!saved) throw new AppError('STALE_VERSION', 409, 'Dữ liệu đã thay đổi');
-    await log(table, saved.id, before, saved);
+    const auditLogId = await log(table, saved.id, before, saved);
+    if (affected.has(range)) {
+      saved.impactEventId = await record(ctx, range, auditLogId, 'SCHEDULE_CHANGE', saved.content ?? saved.reason);
+      impactEventId ??= saved.impactEventId;
+    }
+    const date = localDateString(range.startsAt);
     if (input.coverage) await confirm(ctx, { roomId, date, ...input.coverage });
     items.push(saved);
   }
-  return isClass && !id ? { items } : items[0];
+  return isClass && !id ? { items, impactEventId } : items[0];
 }
 
 export async function updateConfig({ client, req, log }) {

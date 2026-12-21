@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { edit, id, positive, queryId, text } from './schemas.js';
+import { confirmedImpact, edit, id, positive, queryId, text } from './schemas.js';
 import { slots, weeks } from './slot-conversion.js';
 import { required } from './room.service.js';
 import * as repo from './schedule.repository.js';
@@ -10,10 +10,12 @@ const lookup = z.object({ roomId: queryId, date });
 const flags = z.strictObject({ classComplete: z.boolean(), examComplete: z.boolean() });
 const time = z.iso.datetime({ offset: true }).transform(value => new Date(value));
 const schedule = z.strictObject({
+  confirmedImpact,
   roomId: id, kind: z.enum(['CLASS', 'EXAM']), content: text,
   startsAt: time.optional(), endsAt: time.optional(), slots: slots.optional(), coverage: flags.optional(),
 });
 const block = z.strictObject({
+  confirmedImpact,
   roomId: id, blockType: z.enum(['MAINTENANCE', 'OTHER']), reason: text, startsAt: time, endsAt: time,
 });
 const periodOrTimes = data => !data.slots || (!data.startsAt && !data.endsAt);
