@@ -121,6 +121,17 @@ export async function createBlock({ roomId, blockType = 'MAINTENANCE', startsAt,
   return rows[0];
 }
 
+/** Dòng nhật ký tối thiểu; trả audit_log.id dạng số. */
+export async function createAuditLog({ actorId = null, requestId = null, action = 'TEST_ACTION' } = {}) {
+  const { rows } = await query(
+    `INSERT INTO audit_log (actor_id, request_id, object_type, object_id, action, correlation_id)
+     VALUES ($1, $2, 'test', '1', $3, gen_random_uuid())
+     RETURNING id`,
+    [actorId, requestId, action],
+  );
+  return Number(rows[0].id);
+}
+
 let requestSeq = 0;
 
 /** Mã buổi suy ra từ giờ địa phương của $n (đã ép ::timestamptz). */
