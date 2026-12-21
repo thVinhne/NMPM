@@ -32,7 +32,8 @@ it('serializes competing registrations via the unique index', async () => {
 });
 
 it('TC-03: reports invalid fields without creating accounts', async () => {
-  for (const [path, value] of [['password', 'abc12345'], ['fullName', '   '], ['phone'], ['unitName'],
+  for (const [path, value] of [['password', 'abc12345'], ['password', 'A1😀😀😀'],
+    ['password', 'Abc@1234' + 'á'.repeat(33)], ['fullName', '   '], ['phone'], ['unitName'],
     ...['fullName', 'phone', 'unitName'].map(key => [key, 'a'.repeat(101)])]) {
     const { body } = await register({ [path]: value }).expect(400);
     expect(body.error.code).toBe('VALIDATION_ERROR');
