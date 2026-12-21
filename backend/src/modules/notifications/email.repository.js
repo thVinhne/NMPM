@@ -8,6 +8,41 @@ export async function insert(client, { auditLogId, requestId, kind, recipient, c
   return rows.length ? Number(rows[0].id) : null;
 }
 
+const emailFields = `e.id, e.audit_log_id AS "auditLogId", e.request_id AS "requestId",
+  b.code AS "requestCode", e.kind, e.recipient, e.status, e.attempt_count AS "attemptCount",
+  e.created_at AS "createdAt", e.next_attempt_at AS "nextAttemptAt",
+  e.accepted_at AS "acceptedAt", e.last_error AS "lastError"`;
+
+function mapEmail(row) {
+  return { ...row, id: Number(row.id), auditLogId: Number(row.auditLogId), requestId: Number(row.requestId) };
+}
+
+export async function listEmails(client, statuses) {
+  const { rows } = await client.query(
+    `SELECT ${emailFields} FROM email_outbox e JOIN booking_request b ON b.id=e.request_id
+     WHERE e.status=ANY($1::varchar[]) ORDER BY e.created_at DESC, e.id DESC`, [statuses],
+  );
+  return rows.map(mapEmail);
+}
+
+export async function getEmail(client, id) {
+  // Read the outbox and its attempts in the same snapshot while workers may be updating them.
+  const { rows } = await client.query(
+    `SELECT ${emailFields}, e.content, a.attempt_no AS "attemptNo", a.started_at AS "startedAt",
+       a.ended_at AS "endedAt", a.result, a.provider_request_id AS "providerRequestId", a.error
+     FROM email_outbox e JOIN booking_request b ON b.id=e.request_id
+     LEFT JOIN email_attempt a ON a.email_id=e.id WHERE e.id=$1 ORDER BY a.attempt_no`, [id],
+  );
+  if (!rows.length) return null;
+  const attempts = [];
+  let email;
+  for (const { attemptNo, startedAt, endedAt, result, providerRequestId, error, ...summary } of rows) {
+    email ??= mapEmail(summary);
+    if (attemptNo != null) attempts.push({ attemptNo, startedAt, endedAt, result, providerRequestId, error });
+  }
+  return { ...email, attempts };
+}
+
 export async function claim(client, now, leaseUntil) {
   const { rows } = await client.query(
     `SELECT id, status FROM email_outbox
