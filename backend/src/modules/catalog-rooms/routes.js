@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { AppError } from '../../common/errors.js';
 import * as catalog from './catalog.controller.js';
 import * as schema from './schemas.js';
+import { mountSchedules } from './schedule.controller.js';
 
 export function routes({ middleware, db, audit }) {
   const router = Router();
@@ -44,5 +45,6 @@ export function routes({ middleware, db, audit }) {
   router.get('/rooms/:id', requireAuth, byId, handle(catalog.detail));
   router.post('/rooms', requireAuth, admin, body(schema.room), handle(catalog.write('room')));
   router.patch('/rooms/:id', requireAuth, admin, byId, body(schema.edit(schema.room)), handle(catalog.write('room')));
+  mountSchedules(router, { requireAuth, admin, byId, body, query, handle });
   return router;
 }
