@@ -13,7 +13,7 @@
 
 - Request `{ operationId, holdId, unitName, activityName, purpose }`. `operationId` là UUID do client tạo và giữ nguyên khi thử lại cùng nội dung. `unitName` và `activityName` tối đa 100 ký tự, `purpose` tối đa 500 ký tự. `activityName` và `purpose` phải có nội dung sau khi bỏ khoảng trắng đầu/cuối.
 - Response `201 { id, code, status: 'PENDING', version }` khi tạo. `200` cùng dữ liệu khi gửi lại cùng `operationId` và cùng nội dung.
-- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` (`HOLD_EXPIRED`, `OPERATION_REUSED`).
+- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` (`HOLD_EXPIRED`, `OPERATION_REUSED`, `ROOM_UNSUITABLE`, `ROOM_BUSY`, `START_TIME_PASSED`), `422 UNDETERMINED`.
 
 ## GET /api/requests (APPLICANT)
 
@@ -31,4 +31,4 @@
 
 - Request `{ version, reason? }`. Lý do tối đa 500 ký tự. Hồ sơ đã duyệt chỉ được hủy khi còn ít nhất 24 giờ trước giờ bắt đầu.
 - Response `200 { id, status: 'CANCELLED', version }`. Gửi lại khi hồ sơ đã hủy trả trạng thái hiện tại.
-- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN` (quá hạn hủy có `details.reason = 'CANCEL_WINDOW_CLOSED'`), `404 NOT_FOUND`, `409 STALE_VERSION`, `409 CONFLICT`.
+- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN` (quá hạn hủy có `details.reason = 'CANCEL_WINDOW_CLOSED'`), `404 NOT_FOUND`, `409 STALE_VERSION`, `409 CONFLICT` (`REQUEST_NOT_CANCELLABLE`).
