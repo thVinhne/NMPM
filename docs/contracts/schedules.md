@@ -55,13 +55,13 @@ Dấu `?` chỉ trường tùy chọn. Lỗi có dạng `{ error: { code, messag
 ## GET /api/config/hold-minutes (ADMIN)
 
 - Request không có body
-- Response 200 `{ holdMinutes, version }`
+- Response 200 `{ valueMinutes, version }`
 - Errors 401 UNAUTHENTICATED | 403 FORBIDDEN
 
 ## PUT /api/config/hold-minutes (ADMIN)
 
-- Request `{ holdMinutes, version }`
-- Response 200 `{ holdMinutes, version }`
+- Request `{ valueMinutes, version }`
+- Response 200 `{ valueMinutes, version }`
 - Errors 400 VALIDATION_ERROR | 409 STALE_VERSION | 401 UNAUTHENTICATED | 403 FORBIDDEN
 
 ## POST /api/impact-preview (ADMIN)
