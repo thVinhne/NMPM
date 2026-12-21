@@ -15,13 +15,13 @@
 
 - Request `{ roomId, startsAt, endsAt, description, eventId? }`. `endsAt` phải sau `startsAt`. `description` phải có nội dung và dài tối đa 500 ký tự. Gửi `eventId` khi mở luồng từ một sự kiện ảnh hưởng đã có.
 - Response `201 { incidentId, eventId, impact: { invalidatedHolds, pendingRequestIds: number[], approvedRequestIds: number[] } }`.
-- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT`.
+- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` (`INCIDENT_ALREADY_LINKED`).
 
 ## POST /api/incidents/:id/restore (STAFF)
 
 - Request `{ version, restoreFrom, restoreTo }`. `restoreTo` phải sau `restoreFrom`.
 - Response `200 { id, status: 'RESOLVED', version, results: [{ requestId, resolution }] }`. `resolution` là `RESTORED` hoặc `MONITORING` nếu còn nguyên nhân chặn khác. `results` có thể rỗng.
-- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 STALE_VERSION`, `409 CONFLICT`, `422 UNDETERMINED`.
+- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 STALE_VERSION`, `409 CONFLICT` (`RESTORE_WINDOW_MISMATCH`), `422 UNDETERMINED`.
 
 ## GET /api/impacts (STAFF)
 
@@ -33,4 +33,4 @@
 
 - Request `{ newRoomId, reason, version }`. `reason` phải có nội dung và dài tối đa 500 ký tự.
 - Response `200 { id, status: 'APPROVED', currentRoomId, version }`. Giữ nguyên ngày giờ sử dụng.
-- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 STALE_VERSION`, `409 CONFLICT` (`ROOM_BUSY`, `ROOM_UNSUITABLE`), `422 UNDETERMINED`.
+- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 STALE_VERSION`, `409 CONFLICT` (`ROOM_BUSY`, `ROOM_UNSUITABLE`, `REQUEST_NOT_AFFECTED`, `BOOKING_INACTIVE`), `422 UNDETERMINED`.

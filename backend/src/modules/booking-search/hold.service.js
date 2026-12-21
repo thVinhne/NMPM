@@ -22,14 +22,19 @@ export async function lockOwnedHold(client, db, holdId, applicantId, newRoomId) 
 }
 
 export async function assertRoomAvailable(client, booking, now, ignoreBookingId) {
-  const room = await repository.readSuitableRoom(client, booking);
+  const room = await repository.readSuitableRoom(client, booking).catch(readError);
   if (!room?.suitable) throw bookingConflict('ROOM_UNSUITABLE', 'Phòng không còn đáp ứng nhu cầu');
-  const { result } = await checkAvailability(client, { ...booking, now, ignoreBookingId });
-  if (result === 'UNDETERMINED') {
-    throw new AppError(ErrorCodes.UNDETERMINED, 422, 'Chưa xác định được lịch phòng. Vui lòng thử lại.');
-  }
+  const { result } = await checkAvailability(client, { ...booking, now, ignoreBookingId }, { throwOnReadError: true })
+    .catch(readError);
+  if (result === 'UNDETERMINED') readError();
   if (result === 'CONFLICT') throw bookingConflict('ROOM_BUSY', 'Phòng đã có lịch trong khung giờ này');
   return room;
+}
+
+function readError(cause) {
+  const error = new AppError(ErrorCodes.UNDETERMINED, 422, 'Chưa xác định được lịch phòng. Vui lòng thử lại.');
+  error.cause = cause;
+  throw error;
 }
 
 function holdView({ id, roomId, startsAt, endsAt, holdExpiresAt, version }) {

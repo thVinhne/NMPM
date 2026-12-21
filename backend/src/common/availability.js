@@ -1,10 +1,11 @@
 import { expireRoomHolds, findRoomAvailability } from './availability.repository.js';
 
-export async function checkAvailability(client, criteria) {
+export async function checkAvailability(client, criteria, { throwOnReadError = false } = {}) {
   let rows;
   try {
     rows = await findRoomAvailability(client, criteria);
-  } catch {
+  } catch (error) {
+    if (throwOnReadError) throw error;
     return { result: 'UNDETERMINED', conflicts: [] };
   }
   if (!rows[0]?.hasCoverage) return { result: 'UNDETERMINED', conflicts: [] };

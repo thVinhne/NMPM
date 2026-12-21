@@ -16,12 +16,12 @@ export function assertRequestOwner(request, applicantId) {
 }
 
 export async function writeRequestEvent(client, { audit, outbox }, {
-  requestId, actorId, action, reason, before, after, correlationId, kind, content,
+  requestId, actorId, recipientId = actorId, action, reason, before, after, correlationId, kind, content,
 }) {
   const auditLogId = await audit.write(client, {
     actorId, requestId, objectType: 'REQUEST', objectId: requestId, action, reason, before, after, correlationId,
   });
-  const recipient = await repository.findEmail(client, actorId);
+  const recipient = await repository.findEmail(client, recipientId);
   await outbox.enqueue(client, { auditLogId, requestId, kind, recipient, content });
 }
 

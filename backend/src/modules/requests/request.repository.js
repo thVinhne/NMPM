@@ -42,7 +42,7 @@ export async function findEmail(client, accountId) {
   return rows[0].email;
 }
 
-function roomRef(alias) {
+export function roomRef(alias) {
   return `jsonb_build_object('id', ${alias}.id, 'code', ${alias}.code, 'name', ${alias}.name,
     'buildingId', ${alias}.building_id, 'floor', ${alias}.floor)`;
 }
@@ -51,7 +51,7 @@ export function useHistorySnapshot(client) {
   return client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
 }
 
-const summaryFields = `r.id, r.code, r.status, r.unit_name AS "unitName", r.activity_name AS "activityName",
+export const summaryFields = `r.id, r.code, r.status, r.unit_name AS "unitName", r.activity_name AS "activityName",
   r.starts_at AS "startsAt", r.ends_at AS "endsAt", r.submitted_at AS "submittedAt", r.version,
   ${roomRef('current_room')} AS "currentRoom",
   EXISTS (SELECT 1 FROM request_impact i WHERE i.request_id = r.id AND i.status = 'MONITORING') AS "needsManualHandling"`;
@@ -118,11 +118,49 @@ export async function locateRequest(client, requestId) {
 export async function readLockedRequest(client, requestId) {
   const { rows } = await client.query(
     `SELECT r.id, r.code, r.status, r.version, r.activity_name AS "activityName", r.applicant_id AS "applicantId",
-       r.current_room_id AS "roomId", r.starts_at AS "startsAt", r.ends_at AS "endsAt",
+       r.current_room_id AS "roomId", r.starts_at AS "startsAt", r.ends_at AS "endsAt", r.attendee_count AS "attendeeCount",
        room.code AS "roomCode", room.name AS "roomName"
      FROM booking_request r JOIN room ON room.id = r.current_room_id WHERE r.id = $1 FOR UPDATE OF r`, [requestId],
   );
   return rows[0];
+}
+
+export async function readActiveBooking(client, requestId) {
+  const { rows } = await client.query(
+    `SELECT id FROM room_booking WHERE request_id = $1 AND status IN ('REQUEST_HOLD', 'APPROVED')`, [requestId],
+  );
+  return rows[0];
+}
+
+export async function readRequestEquipment(client, requestId) {
+  const { rows } = await client.query(
+    `SELECT equipment_id AS "equipmentId", quantity FROM request_equipment WHERE request_id = $1 ORDER BY equipment_id`, [requestId],
+  );
+  return rows;
+}
+
+export async function assignRequestRoom(client, { requestId, bookingId, roomId }) {
+  await client.query(
+    "UPDATE room_booking SET room_id = $2, status = 'APPROVED' WHERE id = $1", [bookingId, roomId],
+  );
+  const { rows } = await client.query(
+    `UPDATE booking_request SET current_room_id = $2, status = 'APPROVED', version = version + 1
+     WHERE id = $1 RETURNING id, status, current_room_id AS "currentRoomId", version`, [requestId, roomId],
+  );
+  return rows[0];
+}
+
+export async function resolveRequestImpacts(client, { requestId, actorId, now, resolution, eventId }) {
+  const { rowCount } = await client.query(
+    `UPDATE request_impact SET status = 'RESOLVED', resolved_at = $2, resolved_by = $3, resolution = $4
+     WHERE request_id = $1 AND status = 'MONITORING' AND ($5::bigint IS NULL OR event_id = $5)`,
+    [requestId, now, actorId, resolution, eventId ?? null],
+  );
+  return rowCount;
+}
+
+export async function bumpRequestVersions(client, ids) {
+  await client.query('UPDATE booking_request SET version = version + 1 WHERE id = ANY($1::bigint[])', [ids]);
 }
 
 export async function cancelBooking(client, requestId, applicantId, now) {
@@ -133,9 +171,6 @@ export async function cancelBooking(client, requestId, applicantId, now) {
     `UPDATE room_booking SET status = 'RELEASED', ended_at = $2
      WHERE request_id = $1 AND status IN ('REQUEST_HOLD', 'APPROVED')`, [requestId, now],
   );
-  await client.query(
-    `UPDATE request_impact SET status = 'RESOLVED', resolved_at = $2, resolved_by = $3, resolution = 'CANCELLED'
-     WHERE request_id = $1 AND status = 'MONITORING'`, [requestId, now, applicantId],
-  );
+  await resolveRequestImpacts(client, { requestId, now, actorId: applicantId, resolution: 'CANCELLED' });
   return rows[0];
 }
