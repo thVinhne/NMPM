@@ -16,7 +16,7 @@ Lỗi `409 CONFLICT` luôn có `details.reason` thuộc `HOLD_EXPIRED`, `OPERATI
 
 - Request `{ dayPartCode, startsAt, endsAt, attendeeCount, equipment: EquipmentNeed[], campusId?, buildingId?, floor? }`. Dùng `equipment: []` khi không cần thiết bị.
 - Response `200 { rooms: Room[], emptyReason? }`. Sắp xếp theo sức chứa tăng dần, rồi theo mã phòng. `availability` là `FREE` hoặc `UNDETERMINED`. Phòng `UNDETERMINED` vẫn hiển thị nhưng nút chọn phải bị khóa. Chỉ có `emptyReason` khi danh sách rỗng. Giá trị lần lượt là `NONE_ACTIVE` (không có phòng đang hoạt động theo vị trí), `NO_CAPACITY`, `NO_EQUIPMENT` hoặc `ALL_BUSY`.
-- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`.
+- Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `422 UNDETERMINED` khi không đọc được dữ liệu tìm phòng. Với `422`, giữ nguyên tiêu chí tìm kiếm, hiển thị “Chưa xác định” và cho phép thử lại.
 
 ## POST /api/holds (APPLICANT)
 

@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 import supertest from 'supertest';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runSeed } from '../../db/seed/seed.js';
 import { createApp } from '../../src/app.js';
 import { fromLocal } from '../../src/common/tz.js';
@@ -20,9 +20,13 @@ beforeAll(rebuildTestDb);
 beforeEach(async () => {
   await resetDb();
   fixture = await loadPa04Fixture();
-  api = supertest(await createApp({ db, clock: fixture.clock, config: loadConfig(process.env) }));
+  api = await createApi();
   applicantCookie = await signIn(fixture.accounts.NDK1);
 });
+
+async function createApi(database = db) {
+  return supertest(await createApp({ db: database, clock: fixture.clock, config: loadConfig(process.env) }));
+}
 
 async function signIn({ email, password }) {
   const { headers } = await api.post('/api/auth/login').send({ email, password }).expect(200);
@@ -74,6 +78,31 @@ describe('TC-09: tìm phòng theo sức chứa, thiết bị và lịch', () => 
       { code: 'D101', availability: 'FREE' },
     ]);
     expect(body).not.toHaveProperty('emptyReason');
+  });
+
+  it('trả UNDETERMINED khi lỗi đọc lịch và tìm lại được sau khi dữ liệu phục hồi', async () => {
+    const readError = new Error('Không đọc được bảng schedule_coverage');
+    const readAvailability = vi.fn(db.query).mockRejectedValueOnce(readError);
+    const query = (sql, ...args) => sql.includes('schedule_coverage')
+      ? readAvailability(sql, ...args)
+      : db.query(sql, ...args);
+    api = await createApi({ ...db, query });
+    const logger = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const response = await search().expect(422);
+      expect(response.body).toEqual({ error: {
+        code: 'UNDETERMINED',
+        message: 'Chưa xác định được lịch phòng. Vui lòng thử lại.',
+        correlationId: response.headers['x-correlation-id'],
+      } });
+      expect(logger).toHaveBeenCalledWith(expect.objectContaining({
+        correlationId: response.headers['x-correlation-id'], err: readError,
+      }));
+    } finally {
+      logger.mockRestore();
+    }
+    const { body } = await search().expect(200);
+    expect(body.rooms.map(({ code }) => code)).toEqual(['D101', 'F101', 'G101']);
   });
 
   it('trả NONE_ACTIVE hoặc ALL_BUSY theo bộ lọc', async () => {
