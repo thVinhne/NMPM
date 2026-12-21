@@ -150,11 +150,14 @@ export async function assignRequestRoom(client, { requestId, bookingId, roomId }
   return rows[0];
 }
 
-export async function resolveRequestImpacts(client, { requestId, actorId, now, resolution, eventId }) {
+export async function resolveRequestImpacts(client, { requestId, actorId, now, resolution, incidentRoomId }) {
   const { rowCount } = await client.query(
-    `UPDATE request_impact SET status = 'RESOLVED', resolved_at = $2, resolved_by = $3, resolution = $4
-     WHERE request_id = $1 AND status = 'MONITORING' AND ($5::bigint IS NULL OR event_id = $5)`,
-    [requestId, now, actorId, resolution, eventId ?? null],
+    `UPDATE request_impact i SET status = 'RESOLVED', resolved_at = $2, resolved_by = $3, resolution = $4
+     WHERE i.request_id = $1 AND i.status = 'MONITORING'
+       AND ($5::bigint IS NULL OR EXISTS (
+         SELECT 1 FROM impact_event e WHERE e.id = i.event_id AND e.incident_id IS NOT NULL AND e.room_id = $5
+       ))`,
+    [requestId, now, actorId, resolution, incidentRoomId ?? null],
   );
   return rowCount;
 }

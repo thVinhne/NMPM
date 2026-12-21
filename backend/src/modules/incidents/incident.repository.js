@@ -97,15 +97,23 @@ export async function finishIncident(client, incidentId, now) {
 
 export async function findRestoreCandidates(client, { incidentId, restoreFrom, restoreTo }) {
   const { rows } = await client.query(
-    `SELECT i.event_id AS "eventId", r.id AS "requestId", r.applicant_id AS "applicantId", r.code, r.status,
+    `SELECT r.id AS "requestId", r.applicant_id AS "applicantId", r.code,
        r.activity_name AS "activityName", r.attendee_count AS "attendeeCount", r.current_room_id AS "roomId",
        r.starts_at AS "startsAt", r.ends_at AS "endsAt", b.id AS "bookingId"
-     FROM request_impact i JOIN impact_event e ON e.id = i.event_id JOIN booking_request r ON r.id = i.request_id
+     FROM booking_request r
      JOIN room_booking b ON b.request_id = r.id AND b.status IN ('REQUEST_HOLD', 'APPROVED')
-     WHERE e.incident_id = $1 AND i.status = 'MONITORING' AND r.current_room_id = e.room_id
-       AND r.status IN ('PENDING', 'APPROVED')
+     WHERE r.status IN ('PENDING', 'APPROVED')
        AND tstzrange(r.starts_at, r.ends_at, '[]') && tstzrange($2::timestamptz, $3::timestamptz, '[]')
-     ORDER BY r.id, i.event_id FOR UPDATE OF r`, [incidentId, restoreFrom, restoreTo],
+       AND EXISTS (
+         SELECT 1 FROM request_impact i JOIN impact_event e ON e.id = i.event_id
+         WHERE i.request_id = r.id AND e.incident_id = $1 AND e.room_id = r.current_room_id
+       )
+       AND EXISTS (
+         SELECT 1 FROM request_impact i JOIN impact_event e ON e.id = i.event_id
+         WHERE i.request_id = r.id AND i.status = 'MONITORING'
+           AND e.incident_id IS NOT NULL AND e.room_id = r.current_room_id
+       )
+     ORDER BY r.id FOR UPDATE OF r`, [incidentId, restoreFrom, restoreTo],
   );
   return rows;
 }

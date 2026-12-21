@@ -85,29 +85,24 @@ export function incidentService({ db, audit, services }, impact) {
     });
     const candidates = await repository.findRestoreCandidates(client, input);
     const results = [];
-    const byRequest = new Map();
-    for (const candidate of candidates) {
-      if (!byRequest.has(candidate.requestId)) byRequest.set(candidate.requestId, []);
-      byRequest.get(candidate.requestId).push(candidate);
-    }
-    for (const [requestId, [first, ...rest]] of byRequest) {
-      const room = await restorableRoom(client, first, now);
+    for (const request of candidates) {
+      const { requestId, applicantId, roomId } = request;
+      const room = await restorableRoom(client, request, now);
       if (!room) {
         results.push({ requestId: Number(requestId), resolution: 'MONITORING' });
         continue;
       }
-      for (const { eventId } of [first, ...rest]) {
-        await requests.resolveRequestImpacts(client, { requestId, eventId, actorId: staffId, now, resolution: 'RESTORED' });
-      }
+      // Cả khung giờ đã khả dụng, nên các sự cố trước đó tại phòng này cũng hết ảnh hưởng.
+      await requests.resolveRequestImpacts(client, { requestId, incidentRoomId: roomId, actorId: staffId, now, resolution: 'RESTORED' });
       await requests.bumpRequestVersions(client, [requestId]);
       const hasOtherImpacts = await repository.hasOpenImpact(client, requestId);
       results.push({ requestId: Number(requestId), resolution: hasOtherImpacts ? 'MONITORING' : 'RESTORED' });
       if (!hasOtherImpacts) {
-        const content = { ...requestEmail(first, room), restoredFrom: restoreFrom, restoredTo: restoreTo };
-        const recipient = await requests.findEmail(client, first.applicantId);
+        const content = { ...requestEmail(request, room), restoredFrom: restoreFrom, restoredTo: restoreTo };
+        const recipient = await requests.findEmail(client, applicantId);
         const message = { auditLogId, requestId, kind: 'RESTORED', recipient, content };
         if (await outbox.enqueue(client, message) === null) {
-          await writeRequestEvent(client, eventWriters, { requestId, actorId: staffId, recipientId: first.applicantId,
+          await writeRequestEvent(client, eventWriters, { requestId, actorId: staffId, recipientId: applicantId,
             action: 'REQUEST_RESTORED', correlationId, kind: 'RESTORED', content });
         }
       }

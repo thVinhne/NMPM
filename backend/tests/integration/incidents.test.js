@@ -113,4 +113,71 @@ describe('khôi phục phòng', () => {
     const empty = await report(staff, { roomId: room('F101') }).expect(201);
     expect((await restore(staff, empty.body.incidentId).expect(200)).body.results).toEqual([]);
   });
+
+  it('kết thúc cả hai ảnh hưởng khi gỡ chặn cuối và gửi đúng một email', async () => {
+    const staff = await staffCookie();
+    const { requestId } = await seed();
+    const { body: first } = await report(staff).expect(201);
+    const { body: second } = await report(staff, { description: 'Sửa cửa' }).expect(201);
+
+    const { body: monitored } = await restore(staff, first.incidentId).expect(200);
+    expect(monitored.results).toEqual([{ requestId: Number(requestId), resolution: 'MONITORING' }]);
+    expect((await query("SELECT id FROM email_outbox WHERE kind = 'RESTORED'")).rowCount).toBe(0);
+
+    const { body: done } = await restore(staff, second.incidentId).expect(200);
+    expect(done.results).toEqual([{ requestId: Number(requestId), resolution: 'RESTORED' }]);
+    const { body: detail } = await t.api.get(`/api/requests/${requestId}`).set('Cookie', t.cookie).expect(200);
+    expect(detail).toMatchObject({ status: 'APPROVED', needsManualHandling: false });
+    expect(detail.impacts).toHaveLength(2);
+    expect(detail.impacts).toMatchObject([
+      { status: 'RESOLVED', resolution: 'RESTORED' },
+      { status: 'RESOLVED', resolution: 'RESTORED' },
+    ]);
+
+    const repeated = await restore(staff, second.incidentId, { version: done.version }).expect(200);
+    expect(repeated.body.results).toEqual([]);
+    expect((await query("SELECT recipient, content FROM email_outbox WHERE kind = 'RESTORED'")).rows).toMatchObject([
+      { recipient: t.fixture.accounts.NDK1.email, content: { requestCode: detail.code, roomCode: 'D101' } },
+    ]);
+  });
+
+  it('kiểm tra lại được hồ sơ còn cờ từ lần khôi phục trước', async () => {
+    const staff = await staffCookie();
+    const { requestId } = await seed();
+    const { body: first } = await report(staff).expect(201);
+    const { body: second } = await report(staff, { description: 'Sửa cửa' }).expect(201);
+
+    // Mô phỏng dữ liệu cũ: cả hai khoảng đã mở, chỉ ảnh hưởng của sự cố cuối được kết thúc.
+    await query('UPDATE room_block SET active = false WHERE incident_id = ANY($1::bigint[])',
+      [[first.incidentId, second.incidentId]]);
+    await query("UPDATE incident SET status = 'RESOLVED', resolved_at = now(), version = 2 WHERE id = ANY($1::bigint[])",
+      [[first.incidentId, second.incidentId]]);
+    await query(`UPDATE request_impact SET status = 'RESOLVED', resolved_at = now(), resolution = 'RESTORED'
+      WHERE request_id = $1 AND event_id = $2`, [requestId, second.eventId]);
+
+    const { body } = await restore(staff, second.incidentId, { version: 2 }).expect(200);
+    expect(body.results).toEqual([{ requestId: Number(requestId), resolution: 'RESTORED' }]);
+    const { body: detail } = await t.api.get(`/api/requests/${requestId}`).set('Cookie', t.cookie).expect(200);
+    expect(detail.needsManualHandling).toBe(false);
+    expect((await query("SELECT id FROM email_outbox WHERE kind = 'RESTORED'")).rowCount).toBe(1);
+  });
+
+  it('giữ lại ảnh hưởng chưa liên kết với sự cố', async () => {
+    const staff = await staffCookie();
+    const { requestId } = await seed();
+    const { body: incident } = await report(staff).expect(201);
+    const auditId = await createAuditLog({ actorId: t.fixture.accounts.QTV1.id });
+    const { rows: [event] } = await query(`INSERT INTO impact_event (room_id, audit_log_id, event_type, impact_starts_at, summary)
+      VALUES ($1, $2, 'ROOM_CHANGE', $3, 'Cần kiểm tra lại dữ liệu phòng') RETURNING id`, [room('D101'), auditId, at('08:00')]);
+    await query("INSERT INTO request_impact (request_id, event_id, status) VALUES ($1, $2, 'MONITORING')", [requestId, event.id]);
+
+    const { body } = await restore(staff, incident.incidentId).expect(200);
+    expect(body.results).toEqual([{ requestId: Number(requestId), resolution: 'MONITORING' }]);
+    const { rows } = await query('SELECT event_id, status FROM request_impact WHERE request_id = $1 ORDER BY event_id', [requestId]);
+    expect(rows).toEqual([
+      { event_id: String(incident.eventId), status: 'RESOLVED' },
+      { event_id: event.id, status: 'MONITORING' },
+    ]);
+    expect((await query("SELECT id FROM email_outbox WHERE kind = 'RESTORED'")).rowCount).toBe(0);
+  });
 });
