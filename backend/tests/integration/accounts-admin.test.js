@@ -1,0 +1,73 @@
+import { expect, it } from 'vitest';
+import { db, createBaseData } from './accounts-setup.js';
+import { api, signIn } from './accounts-api.js';
+import { TEST_PASSWORD } from '../helpers/fixtures.js';
+
+const path = '/api/accounts';
+const me = cookie => api.get('/api/auth/me').set('Cookie', cookie);
+const input = {
+  fullName: 'Lan', email: 'lan@example.com', phone: '0909', password: TEST_PASSWORD,
+  role: 'STAFF', scopes: [{ campusId: 1, buildingId: 1 }],
+};
+
+it('restricts account management to ADMIN', async () => {
+  const { staff, applicant } = await createBaseData();
+  await api.get(path).expect(401);
+  for (const user of [staff, applicant]) {
+    const cookie = await signIn(user);
+    await api.get(path).set('Cookie', cookie).expect(403);
+    await api.post(path).set('Cookie', cookie).send(input).expect(403);
+  }
+});
+
+it('creates, searches and updates staff with optimistic locking and atomic scope replacement', async () => {
+  const { admin } = await createBaseData();
+  const cookie = await signIn(admin);
+  await db.query("INSERT INTO campus(code,name) VALUES ('LT','LT')");
+  await db.query("INSERT INTO building(campus_id,code,name) VALUES (1,'E','E')");
+  const create = changes => api.post(path).set('Cookie', cookie).send({ ...input, ...changes });
+  await create({ role: 'APPLICANT', scopes: [] }).expect(400);
+  await create({ scopes: [{ campusId: 2, buildingId: 1 }] }).expect(400);
+  const { body } = await create().expect(201);
+  expect(body.scopes).toEqual(input.scopes);
+  expect(JSON.stringify(body)).not.toMatch(/password/i);
+  await create().expect(409);
+  await api.get(path + '?query=lan@').set('Cookie', cookie).expect(200, { items: [body] });
+  const url = path + '/' + body.id;
+  await api.get(url).set('Cookie', cookie).expect(200, body);
+  const staffCookie = await signIn(input);
+  const patch = () => api.patch(url).set('Cookie', cookie).send({ role: 'ADMIN', version: 1 });
+  expect((await patch().expect(200)).body).toMatchObject({ scopes: [], version: 2, role: 'ADMIN' });
+  expect((await patch().expect(409)).body.error.code).toBe('STALE_VERSION');
+  expect((await db.query('SELECT * FROM management_scope')).rows).toHaveLength(0);
+  await me(staffCookie).expect(401);
+  const { rows } = await db.query('SELECT action FROM audit_log WHERE actor_id=$1 ORDER BY id', [admin.id]);
+  expect(rows.map(r => r.action)).toEqual(['LOGIN', 'CREATE_ACCOUNT', 'UPDATE_ACCOUNT']);
+});
+
+it('revokes all sessions on lock and password reset without removing submitted records', async () => {
+  const { admin, applicant } = await createBaseData();
+  const cookie = await signIn(admin);
+  const url = path + '/' + applicant.id;
+  const change = (action, version, password) =>
+    api.post(url + '/' + action).set('Cookie', cookie).send({ version, password });
+  // A dependent record models a submitted request even before booking migrations ship.
+  await db.query('CREATE TABLE submitted_probe (applicant_id bigint REFERENCES account)');
+  await db.query('INSERT INTO submitted_probe VALUES ($1)', [applicant.id]);
+  const first = await signIn(applicant);
+  const second = await signIn(applicant);
+  await change('lock', 1).expect(200);
+  await me(first).expect(401);
+  await change('unlock', 2).expect(200);
+  await me(second).expect(401);
+  const third = await signIn(applicant);
+  await change('reset-password', 3, 'bad').expect(400);
+  await me(third).expect(200);
+  await change('reset-password', 3, 'New@12345').expect(200);
+  await me(third).expect(401);
+  await signIn(applicant, 'New@12345');
+  expect((await db.query('SELECT * FROM submitted_probe')).rows).toEqual([{ applicant_id: applicant.id }]);
+  const { rows } = await db.query('SELECT * FROM audit_log WHERE actor_id=$1 ORDER BY id', [admin.id]);
+  expect(rows.map(r => r.action)).toEqual(['LOGIN', 'LOCK', 'UNLOCK', 'RESET_PASSWORD']);
+  expect(JSON.stringify(rows.map(r => [r.data_before, r.data_after]))).not.toMatch(/password|New@|\$2b/i);
+});

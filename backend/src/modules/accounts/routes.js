@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { AppError } from '../../common/errors.js';
 import * as schemas from './schemas.js';
 import { authController } from './auth.controller.js';
+import { adminController } from './admin.controller.js';
 
 export function routes(ctx) {
   const router = Router();
@@ -38,5 +39,16 @@ export function routes(ctx) {
   router.post('/auth/login', body(schemas.login), handle(auth.login));
   router.post('/auth/logout', requireAuth, handle(auth.logout));
   router.get('/auth/me', requireAuth, handle(auth.me));
+
+  const admin = adminController(ctx);
+  const byId = validate(schemas.params, 'params');
+  router.use('/accounts', requireAuth, ctx.middleware.requireRole('ADMIN'));
+  router.get('/accounts', validate(schemas.search, 'query'), handle(admin.listAccounts));
+  router.post('/accounts', body(schemas.create), handle(admin.create));
+  router.get('/accounts/:id', byId, handle(admin.detail));
+  router.patch('/accounts/:id', byId, body(schemas.update), handle(admin.update));
+  router.post('/accounts/:id/lock', byId, body(schemas.changeStatus), handle(admin.lock));
+  router.post('/accounts/:id/unlock', byId, body(schemas.changeStatus), handle(admin.unlock));
+  router.post('/accounts/:id/reset-password', byId, body(schemas.resetPassword), handle(admin.resetPassword));
   return router;
 }

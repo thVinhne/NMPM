@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import { AppError } from '../../common/errors.js';
 import * as accounts from './account.repository.js';
-import { createSession } from './session.service.js';
+import { createSession, revokeAllSessions } from './session.service.js';
 
 export async function registerAccount(client, input) {
   const account = await accounts.insert(client, {
@@ -31,4 +31,46 @@ export async function login(client, { email, password }, now, ttlHours) {
 export async function profile(client, accountId) {
   const { id, email, fullName, phone, defaultUnitName, role } = await accounts.get(client, accountId);
   return { id, email, fullName, phone, defaultUnitName, role };
+}
+
+export async function detail(client, id) {
+  const [account] = await accounts.list(client, '', id);
+  if (!account) throw new AppError('NOT_FOUND', 404, 'Không tìm thấy tài khoản');
+  return account;
+}
+
+async function setScopes(client, account, scopes) {
+  const invalid = new AppError('VALIDATION_ERROR', 400, 'Phạm vi không hợp lệ', {
+    fields: [{ path: 'scopes', message: 'Kiểm tra vai trò, cơ sở và tòa nhà' }],
+  });
+  if (account.role !== 'STAFF' && scopes.length) throw invalid;
+  try {
+    await accounts.replaceScopes(client, account.id, scopes);
+  } catch (error) {
+    if (['23503', '23505'].includes(error.code)) throw invalid;
+    throw error;
+  }
+}
+
+export async function createAccount(client, input) {
+  const account = await accounts.insert(client, input, await bcrypt.hash(input.password, 10));
+  await setScopes(client, account, input.scopes);
+  return detail(client, account.id);
+}
+
+export async function changeAccount(client, id, input, action, now) {
+  await accounts.lockAccount(client, id);
+  const before = await detail(client, id);
+  if (input.version !== before.version) {
+    throw new AppError('STALE_VERSION', 409, 'Tài khoản đã thay đổi, vui lòng tải lại');
+  }
+  const data = { ...before, ...input };
+  if (action === 'LOCK') data.status = 'LOCKED';
+  if (action === 'UNLOCK') data.status = 'ACTIVE';
+  const roleChanged = data.role !== before.role;
+  const hash = action === 'RESET_PASSWORD' ? await bcrypt.hash(input.password, 10) : null;
+  await accounts.update(client, data, hash);
+  if (input.scopes || roleChanged) await setScopes(client, data, input.scopes ?? []);
+  if (roleChanged || action !== 'UPDATE_ACCOUNT') await revokeAllSessions(client, id, now);
+  return { before, after: await detail(client, id) };
 }

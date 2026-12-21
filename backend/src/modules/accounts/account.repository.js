@@ -14,6 +14,44 @@ export async function insert(client, input, hash) {
   return account(rows[0]);
 }
 
+// Include scopes in one query for both list and detail responses.
+export async function list(client, query = '', id = null) {
+  const { rows } = await client.query(
+    `SELECT ${fields}, COALESCE((
+       SELECT json_agg(json_build_object('campusId', campus_id, 'buildingId', building_id) ORDER BY s.id)
+       FROM management_scope s WHERE s.staff_id = account.id
+     ), '[]'::json) AS scopes FROM account
+     WHERE ($2::bigint IS NULL OR id = $2)
+       AND (strpos(lower(full_name), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0)
+     ORDER BY id`, [query, id],
+  );
+  return rows.map(account);
+}
+
+export async function replaceScopes(client, id, scopes) {
+  await client.query('DELETE FROM management_scope WHERE staff_id = $1', [id]);
+  if (scopes.length) {
+    await client.query(
+      `INSERT INTO management_scope (staff_id, campus_id, building_id)
+       SELECT $1, "campusId", "buildingId" FROM jsonb_to_recordset($2::jsonb)
+       AS scope("campusId" bigint, "buildingId" bigint)`, [id, JSON.stringify(scopes)],
+    );
+  }
+}
+
+export async function update(client, data, hash) {
+  await client.query(
+    `UPDATE account SET email=$2, full_name=$3, phone=$4, default_unit_name=$5,
+       role=$6, status=$7, password_hash=COALESCE($8,password_hash), version=version+1
+     WHERE id=$1`,
+    [data.id, data.email, data.fullName, data.phone, data.defaultUnitName, data.role, data.status, hash],
+  );
+}
+
+export async function lockAccount(client, id) {
+  await client.query('SELECT id FROM account WHERE id=$1 FOR UPDATE', [id]);
+}
+
 export async function credentials(client, email) {
   // Serialize login against password resets, role changes and account locks.
   const { rows } = await client.query(
@@ -23,9 +61,9 @@ export async function credentials(client, email) {
   return account(rows[0]);
 }
 
-export async function get(client, id, lock = false) {
+export async function get(client, id) {
   const { rows } = await client.query(
-    `SELECT ${fields} FROM account WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`, [id],
+    `SELECT ${fields} FROM account WHERE id = $1`, [id],
   );
   return account(rows[0]);
 }
