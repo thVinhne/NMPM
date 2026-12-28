@@ -4,10 +4,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5173,
+    port: Number(process.env.WEB_PORT ?? 5173),
     strictPort: true,
     // Trình duyệt chỉ gọi /api cùng origin nên cookie phiên hoạt động bình thường.
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: { '/api': `http://localhost:${process.env.API_PORT ?? 3000}` },
   },
   test: {
     environment: 'jsdom',

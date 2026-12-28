@@ -19,7 +19,7 @@ it('sai vai trò thì thấy trang 403', async () => {
 
 it('đang mở trang mà API trả 401 thì về trang đăng nhập', async () => {
   renderApp('/search', users.APPLICANT);
-  await screen.findByRole('heading', { name: /MH04/ });
+  await screen.findByRole('heading', { name: 'Tra cứu và chọn phòng' });
   server.use(http.get('/api/equipment', () => HttpResponse.json(errorBody('UNAUTHENTICATED', 'x'), { status: 401 })));
   await apiFetch('/api/equipment').catch(() => {});
   expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument();

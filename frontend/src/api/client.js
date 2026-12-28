@@ -11,6 +11,13 @@ export class ApiError extends Error {
   }
 }
 
+let clockOffset = 0;
+
+/** Giờ máy chủ, suy từ header Date của phản hồi gần nhất. Dùng cho đếm ngược và các mốc 7–14 ngày, 24 giờ. */
+export function serverNow() {
+  return new Date(Date.now() + clockOffset);
+}
+
 let onUnauthenticated = () => {};
 
 /** AuthContext đăng ký hàm này để đưa người dùng về trang đăng nhập khi phiên hết hiệu lực. */
@@ -41,6 +48,9 @@ export async function apiFetch(path, { method = 'GET', body, signal } = {}) {
     throw new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'Mất kết nối. Vui lòng thử lại.' });
   }
 
+  const serverDate = Date.parse(response.headers.get('date'));
+  if (serverDate) clockOffset = serverDate - Date.now();
+
   if (response.status === 204) return null;
   const data = await readJson(response);
   if (response.ok) return data;
@@ -49,4 +59,10 @@ export async function apiFetch(path, { method = 'GET', body, signal } = {}) {
   const error = data?.error ?? { code: 'UNAVAILABLE', message: 'Máy chủ chưa phản hồi. Vui lòng thử lại.' };
   if (response.status === 401) onUnauthenticated();
   throw new ApiError({ status: response.status, ...error });
+}
+
+/** Tạo chuỗi truy vấn, bỏ qua giá trị rỗng: withQuery('/api/requests', { code: '', status: 'PENDING' }) */
+export function withQuery(path, params) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null));
+  return query.size ? `${path}?${query}` : path;
 }

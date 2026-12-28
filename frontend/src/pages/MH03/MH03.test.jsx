@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
-import { errorBody } from '../../mocks/handlers/auth.js';
+import { errorBody, users } from '../../mocks/handlers/auth.js';
 import { server } from '../../mocks/server.js';
 import { renderApp } from '../../test/renderApp.jsx';
 
@@ -43,4 +43,22 @@ it('TC-02: email đã dùng báo cạnh ô email', async () => {
   await submit('Abc@12345');
   expect(await screen.findByText(/Email đã được sử dụng/)).toBeInTheDocument();
   expect(screen.getByLabelText(/Email/)).toBeInvalid();
+});
+
+it('mất kết nối rồi gửi lại gặp email đã dùng thì hướng dẫn đăng nhập', async () => {
+  let calls = 0;
+  server.use(http.post('/api/auth/register', () => {
+    calls += 1;
+    return calls === 1 ? HttpResponse.error() : HttpResponse.json(errorBody('CONFLICT', 'Email đã được sử dụng'), { status: 409 });
+  }));
+  renderApp('/register');
+  await submit('Abc@12345');
+  expect(await screen.findByRole('alert')).toHaveTextContent('chưa rõ tài khoản đã được tạo chưa');
+  await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+  expect(await screen.findByText(/Có thể tài khoản đã được tạo ở lần gửi trước/)).toBeInTheDocument();
+});
+
+it('người đã đăng nhập mở trang đăng ký thì về trang chủ', async () => {
+  renderApp('/register', users.APPLICANT);
+  expect(await screen.findByRole('heading', { name: 'Mượn phòng cho hoạt động' })).toBeInTheDocument();
 });

@@ -7,7 +7,7 @@ import { EMAIL_PATTERN } from '../../utils/validation.js';
 
 function errorMessage(error) {
   if (error.reason === 'ACCOUNT_LOCKED') return 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.';
-  if (error.status === 401) return 'Email hoặc mật khẩu chưa đúng';
+  if (error.status === 401 || error.status === 400) return 'Email hoặc mật khẩu chưa đúng';
   return error.message;
 }
 
