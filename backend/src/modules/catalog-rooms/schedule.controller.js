@@ -40,7 +40,7 @@ export function mountSchedules(router, { requireAuth, admin, byId, body, query, 
   router.get('/schedule-coverage', ...guards, query(lookup),
     handle(async ({ client, req }) => required(await repo.coverage(client, req.query))));
   router.put('/schedule-coverage', ...guards, body(flags.extend({ roomId: id, date })),
-    handle(ctx => service.confirm(ctx, ctx.req.body)));
+    handle(ctx => service.confirmCoverage(ctx, ctx.req.body)));
   router.get('/config/hold-minutes', ...guards, handle(async ({ client }) => required(await repo.config(client))));
   router.put('/config/hold-minutes', ...guards, body(z.strictObject({ valueMinutes: positive, version: positive })),
     handle(service.updateConfig));

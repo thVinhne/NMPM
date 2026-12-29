@@ -1,6 +1,6 @@
 import { AppError } from '../../common/errors.js';
 import * as repo from './room.repository.js';
-import { checkImpact, record, roomChange } from './impact.service.js';
+import { checkImpact, reconcile, record, roomChange } from './impact.service.js';
 
 export function required(row) {
   if (!row) throw new AppError('NOT_FOUND', 404, 'Không tìm thấy dữ liệu');
@@ -33,5 +33,6 @@ export async function save(ctx, table, id, input) {
     after.impactEventId = await record(ctx, change, auditLogId, 'ROOM_CHANGE',
       change.unsuitableFor ? 'Giảm sức chứa hoặc trang bị phòng' : after.outOfServiceReason);
   }
+  if (table === 'room' && before) await reconcile(ctx, after.id);
   return after;
 }

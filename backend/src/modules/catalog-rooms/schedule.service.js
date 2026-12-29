@@ -2,7 +2,7 @@ import { AppError } from '../../common/errors.js';
 import { localDateString } from '../../common/tz.js';
 import { checkVersion, required } from './room.service.js';
 import { convertSlots } from './slot-conversion.js';
-import { addsBusyTime, checkImpact, record, weeklyRanges } from './impact.service.js';
+import { addsBusyTime, checkImpact, reconcile, record, weeklyRanges } from './impact.service.js';
 import * as repo from './schedule.repository.js';
 
 export async function confirm({ client, db, log }, data) {
@@ -10,6 +10,12 @@ export async function confirm({ client, db, log }, data) {
   const before = await repo.coverage(client, data);
   await repo.upsertCoverage(client, data);
   await log('schedule_coverage', data.roomId + ':' + data.date, before, data);
+  return data;
+}
+
+export async function confirmCoverage(ctx, data) {
+  await confirm(ctx, data);
+  await reconcile(ctx, data.roomId);
   return data;
 }
 
@@ -57,6 +63,8 @@ export async function write(ctx, table) {
     if (input.coverage) await confirm(ctx, { roomId, date, ...input.coverage });
     items.push(saved);
   }
+  // Sửa, rút lịch hoặc xác nhận lịch đầy đủ có thể làm hồ sơ đang gắn cờ hợp lệ trở lại.
+  if (before || input.coverage) await reconcile(ctx, roomId);
   return isClass && !id ? { items, impactEventId } : items[0];
 }
 

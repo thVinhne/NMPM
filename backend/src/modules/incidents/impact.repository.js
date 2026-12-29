@@ -70,3 +70,36 @@ export async function readAuditCorrelation(client, auditLogId) {
   const { rows } = await client.query('SELECT correlation_id FROM audit_log WHERE id = $1', [auditLogId]);
   return rows[0].correlation_id;
 }
+
+export async function findClearableRequests(client, roomId, now) {
+  const { rows } = await client.query(
+    `SELECT r.id AS "requestId", r.status, r.applicant_id AS "applicantId", r.code,
+       r.activity_name AS "activityName", r.attendee_count AS "attendeeCount", r.current_room_id AS "roomId",
+       r.starts_at AS "startsAt", r.ends_at AS "endsAt", b.id AS "bookingId"
+     FROM booking_request r
+     JOIN room_booking b ON b.request_id = r.id AND b.status IN ('REQUEST_HOLD', 'APPROVED')
+     WHERE r.current_room_id = $1 AND r.status IN ('PENDING', 'APPROVED') AND r.ends_at > $2
+       AND EXISTS (
+         SELECT 1 FROM request_impact i JOIN impact_event e ON e.id = i.event_id
+         WHERE i.request_id = r.id AND i.status = 'MONITORING' AND e.room_id = $1 AND e.incident_id IS NULL
+       )
+     ORDER BY r.id FOR UPDATE OF r`, [roomId, now],
+  );
+  return rows;
+}
+
+export async function clearAdminImpacts(client, { requestId, roomId, actorId, now }) {
+  await client.query(
+    `UPDATE request_impact i SET status = 'RESOLVED', resolved_at = $3, resolved_by = $4, resolution = 'ROOM_CLEARED'
+     WHERE i.request_id = $1 AND i.status = 'MONITORING' AND EXISTS (
+       SELECT 1 FROM impact_event e WHERE e.id = i.event_id AND e.room_id = $2 AND e.incident_id IS NULL
+     )`, [requestId, roomId, now, actorId],
+  );
+}
+
+export async function hasMonitoringImpact(client, requestId) {
+  const { rowCount } = await client.query(
+    "SELECT 1 FROM request_impact WHERE request_id = $1 AND status = 'MONITORING' LIMIT 1", [requestId],
+  );
+  return rowCount > 0;
+}

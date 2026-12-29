@@ -77,6 +77,13 @@ export async function checkImpact(ctx, ranges) {
   return affected;
 }
 
+// Gọi sau thay đổi có thể làm phòng dùng lại được, khi đang giữ khóa phòng.
+export function reconcile(ctx, roomId) {
+  return ctx.impact.reconcileRoom(ctx.client, {
+    roomId, actorId: ctx.req.user.id, now: ctx.clock.now(), correlationId: ctx.req.correlationId,
+  });
+}
+
 export async function record(ctx, range, auditLogId, eventType, summary) {
   const result = await ctx.impact.recordImpact(ctx.client, {
     roomId: range.roomId, impactStartsAt: range.startsAt, impactEndsAt: range.endsAt,

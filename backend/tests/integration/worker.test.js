@@ -27,7 +27,7 @@ it('runs tasks concurrently, isolates failures, skips overlapping ticks and stop
     expect(ctx.finished).toHaveBeenCalledOnce();
     expect(ctx.logger.error).toHaveBeenCalledWith(expect.objectContaining({ task: 'broken' }));
     await vi.advanceTimersByTimeAsync(25000);
-    expect(ctx.expire).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(ctx.expire).toHaveBeenCalledTimes(2));
     await vi.advanceTimersByTimeAsync(5000);
     worker.stop();
     await vi.advanceTimersByTimeAsync(60000);

@@ -1,7 +1,7 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { admin, asRole, buildingId, clock, db } from './platform-setup.js';
 import {
-  createAccount, createEquipment, createHold, createRequest, createRoom, setRoomEquipment,
+  createAccount, createCoverage, createEquipment, createHold, createRequest, createRoom, setRoomEquipment,
 } from '../helpers/fixtures.js';
 
 const startsAt = '2026-12-22T01:00:00Z';
@@ -128,4 +128,77 @@ it('rolls back schedule and audit when the impact event cannot be persisted', as
   } finally {
     await db.query('ALTER TABLE impact_event DROP CONSTRAINT fail_impact_test');
   }
+});
+
+describe('tự gỡ cờ khi phòng và khung giờ hợp lệ trở lại', () => {
+  const date = '2026-12-22';
+  beforeEach(() => createCoverage(roomId, date));
+  const impacts = async () => (await db.query('SELECT status, resolution FROM request_impact ORDER BY event_id')).rows;
+  const mails = async () => (await db.query('SELECT kind FROM email_outbox ORDER BY id')).rows.map(row => row.kind);
+  const addExam = async (changes = {}) => (await admin.post('/api/schedules')
+    .send({ ...exam(), confirmedImpact: oneApproved, ...changes }).expect(201)).body.items[0];
+  const withdraw = (item, path = '/api/schedules/') => admin.patch(path + item.id).send({ version: item.version, active: false }).expect(200);
+  const cleared = { status: 'RESOLVED', resolution: 'ROOM_CLEARED' };
+  const monitoring = { status: 'MONITORING', resolution: null };
+
+  it('rút lịch nhập nhầm: gỡ cờ, tăng version và gửi email báo lại', async () => {
+    const { requestId } = await request();
+    const item = await addExam();
+    const version = async () => (await db.query('SELECT version FROM booking_request WHERE id=$1', [requestId])).rows[0].version;
+    const before = await version();
+    await withdraw(item);
+    expect(await impacts()).toEqual([cleared]);
+    expect(await mails()).toEqual(['WARNING', 'RESTORED']);
+    expect(await version()).toBe(before + 1);
+    expect((await db.query("SELECT * FROM audit_log WHERE action='IMPACT_CLEARED'")).rowCount).toBe(1);
+  });
+
+  it('dời lịch sang giờ không chồng lấn thì gỡ cờ', async () => {
+    await request();
+    const item = await addExam();
+    await admin.patch('/api/schedules/' + item.id)
+      .send({ version: 1, startsAt: '2026-12-22T06:00:00Z', endsAt: '2026-12-22T07:00:00Z' }).expect(200);
+    expect(await impacts()).toEqual([cleared]);
+  });
+
+  it('còn lịch khác đè thì giữ cờ, gỡ nốt mới bỏ và chỉ gửi một email', async () => {
+    await request();
+    const first = await addExam();
+    const second = await addExam({ content: 'Thi lại' });
+    await withdraw(first);
+    expect(await impacts()).toEqual([monitoring, monitoring]);
+    await withdraw(second);
+    expect(await impacts()).toEqual([cleared, cleared]);
+    expect((await mails()).filter(kind => kind === 'RESTORED')).toHaveLength(1);
+  });
+
+  it('mở lại phòng đã ngừng; hồ sơ chờ xử lý được gỡ cờ mà không gửi email', async () => {
+    await request({ status: 'PENDING' });
+    await update({ status: 'OUT_OF_SERVICE', outOfServiceReason: 'x',
+      confirmedImpact: { ...zero, pending: 1 } }).expect(200);
+    await admin.patch('/api/rooms/' + roomId).send({ version: 2, status: 'ACTIVE' }).expect(200);
+    expect(await impacts()).toEqual([cleared]);
+    expect(await mails()).toEqual([]);
+  });
+
+  it('thiếu xác nhận lịch thì giữ cờ, xác nhận đủ mới gỡ', async () => {
+    await request();
+    const item = await addExam();
+    await db.query('UPDATE schedule_coverage SET exam_complete=false');
+    await withdraw(item);
+    expect(await impacts()).toEqual([monitoring]);
+    await admin.put('/api/schedule-coverage').send({ roomId, date, classComplete: true, examComplete: true }).expect(200);
+    expect(await impacts()).toEqual([cleared]);
+  });
+
+  it('không tự gỡ ảnh hưởng gắn với sự cố', async () => {
+    await request();
+    const item = await addExam();
+    const staff = (await createAccount({ role: 'STAFF' })).id;
+    const { rows } = await db.query(
+      "INSERT INTO incident (room_id, reporter_id, description) VALUES ($1,$2,'x') RETURNING id", [roomId, staff]);
+    await db.query('UPDATE impact_event SET incident_id=$1', [rows[0].id]);
+    await withdraw(item);
+    expect(await impacts()).toEqual([monitoring]);
+  });
 });
