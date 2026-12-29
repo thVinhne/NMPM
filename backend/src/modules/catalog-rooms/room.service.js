@@ -24,6 +24,14 @@ export async function save(ctx, table, id, input) {
       });
     }
     if (merged.status === 'ACTIVE') input.outOfServiceReason = null;
+    // Loại đã ngừng không được chọn mới; loại phòng đang có thì vẫn giữ được.
+    const attached = new Set(before?.equipment.map(item => item.equipmentId));
+    const added = (input.equipment ?? []).map(item => item.equipmentId).filter(key => !attached.has(key));
+    if (added.length && (await repo.inactiveEquipment(client, added)).length) {
+      throw new AppError('VALIDATION_ERROR', 400, 'Thiết bị đã ngừng sử dụng', {
+        fields: [{ path: 'equipment', message: 'Không chọn mới được thiết bị đã ngừng sử dụng' }],
+      });
+    }
   }
   const change = table === 'room' && roomChange(before, input, clock.now());
   const affected = await checkImpact(ctx, change ? [change] : []);

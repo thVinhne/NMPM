@@ -70,6 +70,15 @@ it('TC-22: waits 10, 20 and 30 minutes then stops without changing the request',
   expect((await db.query('SELECT status FROM booking_request')).rows[0].status).toBe('PENDING');
 });
 
+it('logs why a delivery failed, without the recipient or content', async () => {
+  const logger = { warn: vi.fn() };
+  const cause = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ESOCKET' });
+  await processDueEmails({ db, clock, logger,
+    adapter: { send: async () => { throw new EmailSendError('SMTP_REJECTED', { cause }); } } });
+  expect(logger.warn).toHaveBeenCalledWith({ task: 'email', emailId: Number((await email()).id),
+    result: 'ERROR', code: 'ESOCKET' });
+});
+
 it('does not retry uncertain delivery', async () => {
   const send = vi.fn(async () => { throw new EmailUnknownError(); });
   await run(send);

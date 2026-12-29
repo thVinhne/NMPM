@@ -3,6 +3,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import bcrypt from 'bcrypt';
 import { loadConfig } from '../../src/config/env.js';
 import { pool, query, withTransaction } from '../../src/config/db.js';
+import { password } from '../../src/modules/accounts/schemas.js';
 import { deriveBuildingAndFloor, parseRoomsFile } from './rooms.js';
 
 const DEFAULT_ROOMS_FILE = fileURLToPath(
@@ -18,6 +19,10 @@ const BCRYPT_ROUNDS = 10;
 export async function runSeed({ config, roomsFile = DEFAULT_ROOMS_FILE }) {
   if (!config?.adminEmail?.trim()) throw new Error('Thiếu ADMIN_EMAIL để tạo quản trị viên đầu tiên');
   if (!config.adminPassword) throw new Error('Thiếu ADMIN_PASSWORD để tạo quản trị viên đầu tiên');
+
+  if (!password.safeParse(config.adminPassword).success) {
+    throw new Error('ADMIN_PASSWORD phải từ 8 ký tự, có chữ hoa, chữ số và ký tự đặc biệt, tối đa 72 byte');
+  }
 
   const rooms = parseRoomsFile(await readFile(roomsFile, 'utf8'));
   const placed = rooms.map((r) => ({ ...r, ...deriveBuildingAndFloor(r.code) }));

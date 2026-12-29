@@ -24,6 +24,6 @@ export function revokeSession(client, accountId, token, now) {
   return sessions.revoke(client, accountId, now, digest(token));
 }
 
-export function cookieOptions() {
-  return { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' };
+export function cookieOptions(secure) {
+  return { httpOnly: true, sameSite: 'lax', secure, path: '/' };
 }

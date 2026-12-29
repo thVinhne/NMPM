@@ -20,6 +20,7 @@ async function withServer(onSocket, run) {
 
 it('retries when nothing listens on the port', async () => {
   await expect(send(1)).rejects.toThrow(EmailSendError);
+  await expect(send(1)).rejects.toMatchObject({ cause: { code: 'ESOCKET' } });
 });
 
 it('retries when the host name cannot be resolved', async () => {

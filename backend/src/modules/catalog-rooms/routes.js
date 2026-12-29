@@ -30,6 +30,10 @@ export function routes({ middleware, db, audit, clock, services }) {
       res.status(status ?? (req.method === 'POST' ? 201 : 200)).json(result);
     } catch (error) {
       if (error.code === '23505') return next(new AppError('CONFLICT', 409, 'Dữ liệu đã tồn tại'));
+      if (error.code === '23503' && error.table === 'management_scope') {
+        return next(new AppError('CONFLICT', 409, 'Tòa đang có cán bộ phụ trách, hãy đổi phạm vi quản lý trước',
+          { reason: 'BUILDING_IN_SCOPE' }));
+      }
       if (error.code === '23503') return next(new AppError('NOT_FOUND', 404, 'Không tìm thấy dữ liệu liên kết'));
       next(error);
     }

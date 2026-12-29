@@ -71,3 +71,8 @@ export async function save(client, table, data, id) {
   }
   return get(client, table, savedId);
 }
+
+export async function inactiveEquipment(client, ids) {
+  const { rows } = await client.query('SELECT id FROM equipment WHERE id = ANY($1::bigint[]) AND NOT active', [ids]);
+  return rows.map(row => Number(row.id));
+}

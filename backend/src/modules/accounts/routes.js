@@ -18,12 +18,13 @@ export function routes(ctx) {
         req.correlationId = randomUUID();
         res.set('x-correlation-id', req.correlationId);
       }
+      const ready = await handler.prepare?.(req);
       const result = await ctx.db.withTransaction(client => {
         const log = (action, objectId, before, after) => ctx.audit.write(client, {
           actorId: req.user?.id ?? objectId, objectType: 'ACCOUNT', objectId,
           action, before, after, correlationId: req.correlationId,
         });
-        return handler(client, req, log);
+        return handler(client, req, log, ready);
       });
       result.cookie?.(res);
       res.status(result.status ?? 200).send(result.body);

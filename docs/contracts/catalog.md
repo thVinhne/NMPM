@@ -1,6 +1,6 @@
 # Danh mục và phòng
 
-`Room = { id, buildingId, code, name, floor, capacity, status, outOfServiceReason, version }`. Phòng ngừng hoạt động cần lý do. `equipment` khi ghi là `[{ equipmentId, quantity }]`. Xem [xác nhận ảnh hưởng](schedules.md) trước khi thay đổi phòng.
+`Room = { id, buildingId, code, name, floor, capacity, status, outOfServiceReason, version }`. Phòng ngừng hoạt động cần lý do. Thiết bị đã ngừng sử dụng không gắn mới được vào phòng (400). Đổi cơ sở của tòa đang nằm trong phạm vi quản lý trả 409 với `details.reason = BUILDING_IN_SCOPE`. `equipment` khi ghi là `[{ equipmentId, quantity }]`. Xem [xác nhận ảnh hưởng](schedules.md) trước khi thay đổi phòng.
 
 Dấu `?` chỉ trường tùy chọn. Lỗi có dạng `{ error: { code, message, details?, correlationId } }`. Thời điểm theo ISO 8601 UTC.
 

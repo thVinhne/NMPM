@@ -21,4 +21,12 @@ describe('e2e:seed', () => {
     );
     expect(rows[0].n).toBe(4);
   });
+
+  it('từ chối CSDL không có đuôi _test trước khi chạy migration', async () => {
+    const url = new URL(process.env.DATABASE_URL);
+    url.pathname = '/khong_ton_tai_dev';
+    await expect(promisify(execFile)(process.execPath, [SCRIPT], {
+      env: { ...process.env, DATABASE_URL_E2E: url.href },
+    })).rejects.toMatchObject({ stderr: expect.stringContaining('_test') });
+  });
 });

@@ -25,9 +25,9 @@ export function createSmtpAdapter({ host, port, from }) {
         if (error instanceof EmailSendError) throw error;
         // Never replay DATA when the server may have accepted it before disconnecting.
         if (error.responseCode >= 400 || ['EAUTH', 'EENVELOPE'].includes(error.code) || notConnected(error)) {
-          throw new EmailSendError('SMTP_REJECTED');
+          throw new EmailSendError('SMTP_REJECTED', { cause: error });
         }
-        throw new EmailUnknownError('SMTP_UNKNOWN');
+        throw new EmailUnknownError('SMTP_UNKNOWN', { cause: error });
       }
     },
   };

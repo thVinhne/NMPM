@@ -49,6 +49,7 @@ export function incidentService({ db, audit, services }, impact) {
     if (request.status !== 'APPROVED' || !await repository.hasOpenImpact(client, requestId)) {
       throw bookingConflict('REQUEST_NOT_AFFECTED', 'Hồ sơ đã duyệt phải có ảnh hưởng đang theo dõi để đổi phòng');
     }
+    if (request.endsAt <= now) throw bookingConflict('BOOKING_ENDED', 'Hồ sơ đã qua giờ sử dụng');
     if (Number(request.roomId) === newRoomId) throw bookingConflict('ROOM_UNSUITABLE', 'Hãy chọn một phòng thay thế');
     const { bookingId, equipment } = await activeBooking(client, requestId);
     await expireStaleHolds(client, roomIds, now);

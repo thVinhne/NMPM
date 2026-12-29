@@ -34,4 +34,4 @@ Lỗi `409 CONFLICT` luôn có `details.reason`. Các mã của luồng đặt p
 
 - Request không có body.
 - Response `204`, không có body. Giải phóng chỗ giữ của mình, trả `204` cả khi gửi lại yêu cầu đã thành công.
-- Errors `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`.
+- Errors `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` (`HOLD_SUBMITTED` khi chỗ giữ đã gửi thành hồ sơ).
