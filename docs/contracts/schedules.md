@@ -1,6 +1,6 @@
 # Lịch, khoảng chặn và cấu hình
 
-`date` theo YYYY-MM-DD tại Việt Nam. `confirmedImpact` là kết quả xem trước. Nếu số lượng thay đổi, trả 409 CONFLICT với `details.reason = IMPACT_CHANGED` và số mới. Lịch có thể thay cặp thời điểm bằng `slots: { date, kind: "THEORY", fromPeriod, toPeriod }` hoặc `{ date, kind: "PRACTICE", shift }` với `shift` thuộc MORNING_1, MORNING_2, AFTERNOON_1, AFTERNOON_2. Đặt `active: false` để rút lịch hoặc bỏ chặn.
+`date` theo YYYY-MM-DD tại Việt Nam. `confirmedImpact` là kết quả xem trước. Nếu số lượng thay đổi, trả 409 CONFLICT với `details.reason = IMPACT_CHANGED` và số mới. Lịch có thể thay cặp thời điểm bằng `slots: { date, kind: "THEORY", fromPeriod, toPeriod }` hoặc `{ date, kind: "PRACTICE", shift }` với `shift` thuộc MORNING_1, MORNING_2, AFTERNOON_1, AFTERNOON_2. Đặt `active: false` để rút lịch hoặc bỏ chặn. Khi một thay đổi (kể cả sửa phòng hoặc xác nhận lịch) làm phòng và khung giờ của hồ sơ đang bị ảnh hưởng hợp lệ trở lại, hệ thống tự gỡ cờ và gửi email `RESTORED` cho hồ sơ đã duyệt. Ảnh hưởng gắn với sự cố do cán bộ khôi phục.
 
 Dấu `?` chỉ trường tùy chọn. Lỗi có dạng `{ error: { code, message, details?, correlationId } }`. Thời điểm theo ISO 8601 UTC.
 

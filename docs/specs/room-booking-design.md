@@ -145,6 +145,7 @@ Ca thực hành (cài đặt trong mã nguồn): Sáng 1 07:30–09:35, Sáng 2 
 - Cờ "cần xử lý thủ công" của hồ sơ = còn ít nhất một `request_impact` ở `MONITORING` (suy ra, không lưu).
 - Đổi phòng: cùng ngày giờ, không cần người đăng ký chấp thuận; kiểm tra sức chứa, thiết bị, trạng thái phòng và xung đột, cập nhật `room_booking`, `booking_request.current_room_id` trong một giao dịch; thất bại giữ nguyên phòng cũ. `initial_room_id` không đổi.
 - Khôi phục phòng: cán bộ xác nhận khoảng thời gian dùng lại được, kể cả khi không còn hồ sơ bị ảnh hưởng; chỉ mở lại khoảng không còn nguyên nhân chặn khác; không đưa hồ sơ đã đổi/hủy về phòng cũ; bỏ cờ khi phòng, lịch hợp lệ và các ảnh hưởng đã xử lý. Sự cố giữ `UNRESOLVED` khi còn khoảng chặn đang hiệu lực và chỉ chuyển `RESOLVED` khi đã gỡ hết.
+- Ảnh hưởng do quản trị viên gây ra (không gắn sự cố) được hệ thống tự gỡ khi phòng và khung giờ của hồ sơ hợp lệ trở lại sau khi sửa phòng, sửa hoặc rút lịch, khoảng chặn, hoặc xác nhận lịch đầy đủ; hồ sơ đã duyệt không còn ảnh hưởng nào khác nhận email `RESTORED`.
 - Phòng đã có hồ sơ/lịch sử không xóa, chỉ chuyển `OUT_OF_SERVICE` kèm lý do. Loại thiết bị đã dùng chỉ ngừng cho chọn mới.
 
 ### Email
