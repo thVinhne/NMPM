@@ -4,8 +4,6 @@ Hệ thống mượn phòng học tại cơ sở Linh Trung: người đăng ký
 
 Kiến trúc ba tầng: React (Vite, MUI) → Express → PostgreSQL. Một tiến trình worker chạy riêng để gửi email và xử lý việc định kỳ.
 
-> **Trạng thái:** `main` đã có đủ backend (API và worker). Giao diện đang chờ hợp nhất ở [pull request #21](https://github.com/thVinhne/NMPM/pull/21); cho đến lúc đó, phần `frontend` chỉ in thông báo "chua co" và các mục đánh dấu **(cần giao diện)** chưa dùng được. Xóa đoạn này và các dấu đó sau khi #21 được hợp nhất.
-
 ## Yêu cầu
 
 | Công cụ | Phiên bản | Ghi chú |
@@ -13,7 +11,7 @@ Kiến trúc ba tầng: React (Vite, MUI) → Express → PostgreSQL. Một ti�
 | Node.js | nhánh 22: từ 22.22.2; nhánh 24: từ 24.15 | kèm npm. Backend chạy được từ 22.12; mức ghi ở đây do thư viện test giao diện (`jsdom`) yêu cầu |
 | PostgreSQL | 14 trở lên | cần extension `btree_gist` (bộ cài chính thức trên Windows đã kèm sẵn) |
 | Mailpit | bản mới nhất | máy chủ SMTP giả để xem email khi phát triển |
-| Microsoft Edge | | chỉ cần cho `npm run test:e2e` **(cần giao diện)**; Windows đã có sẵn |
+| Microsoft Edge | | chỉ cần cho `npm run test:e2e`; Windows đã có sẵn |
 
 Cài Mailpit trên Windows:
 
@@ -128,7 +126,7 @@ Rồi chạy API, worker và giao diện cùng lúc (ở cửa sổ khác):
 npm run dev
 ```
 
-- Giao diện **(cần giao diện)**: http://localhost:5173
+- Giao diện: http://localhost:5173
 - API: http://localhost:3000/api
 - Email đã gửi: http://localhost:8025
 
@@ -144,7 +142,7 @@ Có thể chạy riêng từng phần: `node backend/src/server.js` (API), `npm 
 
 Worker chạy mỗi 30 giây, gửi email trong hàng đợi và thu hồi chỗ giữ tạm quá hạn.
 
-### Bắt đầu sử dụng **(cần giao diện)**
+### Bắt đầu sử dụng
 
 1. Đăng nhập tại http://localhost:5173 bằng `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 2. Quản trị viên tạo tài khoản cán bộ và gán phạm vi quản lý. Người đăng ký tự tạo tài khoản ở trang đăng ký.
@@ -156,9 +154,7 @@ Worker chạy mỗi 30 giây, gửi email trong hàng đợi và thu hồi chỗ
 npm test
 ```
 
-Chạy test backend (Vitest trên PostgreSQL thật, `DATABASE_URL_TEST`) rồi test giao diện **(cần giao diện)**. Một test gửi thư thật được bỏ qua nếu Mailpit chưa chạy.
-
-**(cần giao diện)**
+Chạy test backend (Vitest trên PostgreSQL thật, `DATABASE_URL_TEST`) rồi test giao diện. Một test gửi thư thật được bỏ qua nếu Mailpit chưa chạy.
 
 ```powershell
 npm run test:e2e
@@ -209,7 +205,7 @@ Ngoài ra:
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| `npm ci` cảnh báo `EBADENGINE` **(cần giao diện)** | phiên bản Node thấp hơn mức ở mục Yêu cầu; nâng Node |
+| `npm ci` cảnh báo `EBADENGINE` | phiên bản Node thấp hơn mức ở mục Yêu cầu; nâng Node |
 | `Thiếu biến môi trường bắt buộc: DATABASE_URL` | chưa tạo `.env` ở thư mục gốc (bước 3) |
 | `password authentication failed` | sai mật khẩu trong chuỗi kết nối, hoặc chưa mã hóa ký tự đặc biệt |
 | `database "..." does not exist` | chưa tạo cơ sở dữ liệu (bước 2) |
