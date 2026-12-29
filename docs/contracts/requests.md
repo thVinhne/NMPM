@@ -1,6 +1,6 @@
 # Hồ sơ của người đăng ký
 
-Định dạng lỗi, thời điểm và `EquipmentNeed` theo [hợp đồng đặt phòng](booking.md). Mọi thao tác trên một hồ sơ yêu cầu quyền sở hữu.
+Định dạng lỗi, thời điểm và `EquipmentNeed` theo [hợp đồng đặt phòng](booking.md). Mọi thao tác trên một hồ sơ yêu cầu quyền sở hữu, trừ việc ADMIN được xem chi tiết (chỉ đọc).
 
 - `RequestStatus` = `PENDING | APPROVED | REJECTED | CANCELLED`.
 - `RoomRef` = `{ id, code, name, buildingId, floor }`.
@@ -21,10 +21,11 @@
 - Response `200 { items: RequestSummary[] }`, mới gửi nhất đứng đầu.
 - Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`.
 
-## GET /api/requests/:id (APPLICANT)
+## GET /api/requests/:id (APPLICANT; ADMIN chỉ xem)
 
 - Request không có body.
 - Response `200 RequestDetail`, luôn có hai mảng `timeline` và `impacts`.
+- APPLICANT chỉ xem hồ sơ của mình. ADMIN xem được mọi hồ sơ nhưng không được hủy hay sửa; STAFF dùng `/api/staff/requests/:id`.
 - Errors `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`.
 
 ## POST /api/requests/:id/cancel (APPLICANT)
