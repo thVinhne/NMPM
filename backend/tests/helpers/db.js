@@ -1,7 +1,7 @@
 import { pool, query } from '../../src/config/db.js';
 import { migrate } from '../../db/migrate.js';
 
-function assertTestDatabase() {
+export function assertTestDatabase() {
   const url = process.env.DATABASE_URL;
   const name = url ? new URL(url).pathname.replace(/^\//, '') : '';
   if (!name.endsWith('_test')) {
@@ -19,7 +19,13 @@ export async function resetDb() {
   );
   if (rows.length === 0) return;
   const names = rows.map((r) => `"${r.tablename}"`).join(', ');
-  await pool.query(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
+  const truncate = `TRUNCATE ${names} RESTART IDENTITY CASCADE`;
+  const guarded = await query("SELECT 1 FROM pg_trigger WHERE tgname = 'audit_log_no_truncate'");
+  // Nhiều lệnh trong một câu chạy chung một giao dịch: trigger không bao giờ bị tắt lâu hơn lượt dọn.
+  await pool.query(guarded.rowCount
+    ? `ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_truncate; ${truncate};
+       ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_truncate`
+    : truncate);
 }
 
 /** Dựng lại schema từ đầu trên CSDL test: xóa schema public rồi chạy toàn bộ migration. */

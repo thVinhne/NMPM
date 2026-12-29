@@ -16,16 +16,17 @@ process.env.NODE_ENV = 'test';
 
 const { pool } = await import('../backend/src/config/db.js');
 const { migrate } = await import('../backend/db/migrate.js');
-const { resetDb } = await import('../backend/tests/helpers/db.js');
+const { assertTestDatabase, resetDb } = await import('../backend/tests/helpers/db.js');
 const { loadPa04Fixture } = await import('../backend/tests/helpers/pa04.js');
 
 // Ngày đặt cách hôm nay 7–14 ngày: tính cả hôm nay thì cần 15 ngày để phủ tới ngày +14.
 const COVERAGE_DAYS = 15;
 
 try {
+  assertTestDatabase(); // trước cả migrate: không đụng vào CSDL phát triển
   const applied = await migrate();
   if (applied.length) console.log(`Đã áp dụng migration: ${applied.join(', ')}`);
-  await resetDb(); // từ chối chạy nếu tên CSDL không kết thúc bằng _test
+  await resetDb();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
   const fixture = await loadPa04Fixture({
     now: new Date(),

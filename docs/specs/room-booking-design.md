@@ -127,6 +127,7 @@ Ca thực hành (cài đặt trong mã nguồn): Sáng 1 07:30–09:35, Sáng 2 
 - Đổi phòng, giờ hoặc nhu cầu khi đang giữ: Service `UPDATE` chính dòng `TEMP_HOLD` trong một giao dịch; `hold_expires_at` và `created_at` không đổi; phòng mới bận thì dòng cũ giữ nguyên.
 - Chỗ giữ hết hạn: worker chuyển sang `EXPIRED` chậm nhất 1 phút sau hạn; Service cũng chuyển ngay trong giao dịch khi người khác giữ lại phòng đó. Chỗ giữ quá hạn mất hiệu lực ngay, không chờ worker.
 - Bỏ đăng ký trước khi gửi hồ sơ giải phóng chỗ giữ.
+- Mỗi người đăng ký chỉ có một chỗ giữ tạm cùng lúc: tạo chỗ giữ mới thì nhả chỗ cũ trong cùng giao dịch; tạo thất bại thì giữ nguyên chỗ cũ. Hồ sơ đã gửi không tính là chỗ giữ tạm.
 
 ### Hồ sơ
 - Một hồ sơ: một phòng, một ngày, một buổi. Mã hồ sơ dạng `HS-YYYY-MM-NNNNN` (ví dụ `HS-2026-12-00142`), số thứ tự theo tháng, tối thiểu 5 chữ số, cấp từ `request_counter`.
@@ -143,7 +144,8 @@ Ca thực hành (cài đặt trong mã nguồn): Sáng 1 07:30–09:35, Sáng 2 
 - Hồ sơ `PENDING` bị ảnh hưởng nhận cảnh báo và xử lý qua MH08/MH09. Hồ sơ `APPROVED` bị ảnh hưởng giữ trạng thái, hiện nhãn "Cần xử lý thủ công", người đăng ký nhận email cảnh báo; cán bộ xử lý qua MH10.
 - Cờ "cần xử lý thủ công" của hồ sơ = còn ít nhất một `request_impact` ở `MONITORING` (suy ra, không lưu).
 - Đổi phòng: cùng ngày giờ, không cần người đăng ký chấp thuận; kiểm tra sức chứa, thiết bị, trạng thái phòng và xung đột, cập nhật `room_booking`, `booking_request.current_room_id` trong một giao dịch; thất bại giữ nguyên phòng cũ. `initial_room_id` không đổi.
-- Khôi phục phòng: cán bộ xác nhận khoảng thời gian dùng lại được, kể cả khi không còn hồ sơ bị ảnh hưởng; chỉ mở lại khoảng không còn nguyên nhân chặn khác; không đưa hồ sơ đã đổi/hủy về phòng cũ; bỏ cờ khi phòng, lịch hợp lệ và các ảnh hưởng đã xử lý.
+- Khôi phục phòng: cán bộ xác nhận khoảng thời gian dùng lại được, kể cả khi không còn hồ sơ bị ảnh hưởng; chỉ mở lại khoảng không còn nguyên nhân chặn khác; không đưa hồ sơ đã đổi/hủy về phòng cũ; bỏ cờ khi phòng, lịch hợp lệ và các ảnh hưởng đã xử lý. Sự cố giữ `UNRESOLVED` khi còn khoảng chặn đang hiệu lực và chỉ chuyển `RESOLVED` khi đã gỡ hết.
+- Ảnh hưởng do quản trị viên gây ra (không gắn sự cố) được hệ thống tự gỡ khi phòng và khung giờ của hồ sơ hợp lệ trở lại sau khi sửa phòng, sửa hoặc rút lịch, khoảng chặn, hoặc xác nhận lịch đầy đủ; hồ sơ đã duyệt không còn ảnh hưởng nào khác nhận email `RESTORED`.
 - Phòng đã có hồ sơ/lịch sử không xóa, chỉ chuyển `OUT_OF_SERVICE` kèm lý do. Loại thiết bị đã dùng chỉ ngừng cho chọn mới.
 
 ### Email
@@ -363,7 +365,7 @@ Tiền tố `/api`. Mọi API ngoài `register`, `login` yêu cầu phiên.
 | Lịch | `GET,POST,PATCH /schedules`; `GET,PUT /schedule-coverage`; `GET,POST,PATCH /room-blocks`; `GET,PUT /config/hold-minutes` | ADMIN |
 | Xem trước ảnh hưởng | `POST /impact-preview` | ADMIN |
 | Tìm và giữ chỗ | `POST /room-search`; `POST /holds`; `PATCH /holds/:id`; `DELETE /holds/:id` | APPLICANT |
-| Hồ sơ | `POST /requests`; `GET /requests`; `GET /requests/:id`; `POST /requests/:id/cancel` | APPLICANT (của mình) |
+| Hồ sơ | `POST /requests`; `GET /requests`; `GET /requests/:id`; `POST /requests/:id/cancel` | APPLICANT (của mình); riêng `GET /requests/:id` cho thêm ADMIN, chỉ xem |
 | Xử lý hồ sơ | `GET /staff/requests`; `GET /staff/requests/:id`; `POST /staff/requests/:id/conflict-check`; `POST /staff/requests/:id/approve`; `POST /staff/requests/:id/reject` | STAFF |
 | Sự cố | `GET,POST /incidents`; `POST /incidents/:id/restore`; `GET /impacts`; `POST /impacts/:requestId/change-room` | STAFF |
 | Email | `GET /emails`; `GET /emails/:id` | ADMIN |

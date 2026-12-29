@@ -1,0 +1,36 @@
+import { it, expect } from 'vitest';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import { db, createBaseData, clock } from './accounts-setup.js';
+import { createAuth } from '../../src/middleware/auth.js';
+import { createSession, findActiveSession, revokeAllSessions } from '../../src/modules/accounts/session.service.js';
+
+it('stores only the digest and enforces role, expiry, lock and revocation', async () => {
+  const { applicant } = await createBaseData();
+  const { token, expiresAt } = await createSession(db.pool, applicant.id, clock.now(), 2);
+  const { rows } = await db.query('SELECT * FROM session');
+  expect(rows[0].token_hash).toMatch(/^[a-f0-9]{64}$/);
+  expect(JSON.stringify(rows)).not.toContain(token);
+  expect(expiresAt - clock.now()).toBe(7200000);
+  expect(await findActiveSession(db.pool, 'wrong', clock.now())).toBeNull();
+  const app = express();
+  const { requireAuth, requireRole } = createAuth({ db, clock, config: { sessionCookieName: 'sid' } });
+  app.use(cookieParser(), requireAuth);
+  app.get('/', (req, res) => res.json(req.user));
+  app.get('/admin', requireRole('ADMIN'), (req, res) => res.sendStatus(200));
+  app.use((err, req, res, next) => res.status(err.status).send(err.code));
+  const get = (path = '/') => request(app).get(path).set('Cookie', 'sid=' + token);
+  await request(app).get('/admin').expect(401, 'UNAUTHENTICATED');
+  await get().expect(200, { id: Number(applicant.id), role: 'APPLICANT', status: 'ACTIVE' });
+  await get('/admin').expect(403, 'FORBIDDEN');
+  const start = clock.now();
+  clock.set(expiresAt);
+  await get().expect(401);
+  clock.set(start);
+  await db.query("UPDATE account SET status='LOCKED' WHERE id=$1", [applicant.id]);
+  await get().expect(401);
+  await db.query("UPDATE account SET status='ACTIVE' WHERE id=$1", [applicant.id]);
+  expect(await revokeAllSessions(db.pool, applicant.id, clock.now())).toBe(1);
+  await get().expect(401);
+});

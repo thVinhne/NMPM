@@ -11,6 +11,7 @@
     "frontend"
   ],
   "scripts": {
+    "worker": "npm run worker -w backend",
     "dev": "concurrently -n server,worker,frontend \"node backend/src/server.js\" \"node backend/src/worker/worker.js\" \"npm run dev -w frontend\"",
     "migrate": "node backend/db/migrate.js",
     "seed": "node backend/db/seed/seed.js",
