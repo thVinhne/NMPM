@@ -55,3 +55,14 @@ export async function expireRoomHolds(client, roomIds, now) {
   );
   return rowCount;
 }
+
+// Toàn bộ phòng, cho worker. Cùng điều kiện quá hạn với expireRoomHolds: đúng tại hạn vẫn còn hiệu lực.
+export async function expireAllHolds(client, now) {
+  const { rowCount } = await client.query(
+    `UPDATE room_booking
+     SET status = 'EXPIRED', ended_at = $1
+     WHERE status = 'TEMP_HOLD' AND hold_expires_at < $1`,
+    [now],
+  );
+  return rowCount;
+}
