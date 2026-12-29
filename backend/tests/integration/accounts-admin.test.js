@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { db, createBaseData } from './accounts-setup.js';
 import { api, signIn } from './accounts-api.js';
-import { TEST_PASSWORD } from '../helpers/fixtures.js';
+import { createAccount, TEST_PASSWORD } from '../helpers/fixtures.js';
 
 const path = '/api/accounts';
 const me = cookie => api.get('/api/auth/me').set('Cookie', cookie);
@@ -71,3 +71,36 @@ it('revokes all sessions on lock and password reset without removing submitted r
   expect(rows.map(r => r.action)).toEqual(['LOGIN', 'LOCK', 'UNLOCK', 'RESET_PASSWORD']);
   expect(JSON.stringify(rows.map(r => [r.data_before, r.data_after]))).not.toMatch(/password|New@|\$2b/i);
 });
+
+it('refuses to let an ADMIN lock or demote their own account', async () => {
+  const { admin } = await createBaseData();
+  const cookie = await signIn(admin);
+  const url = path + '/' + admin.id;
+  for (const res of [
+    await api.post(url + '/lock').set('Cookie', cookie).send({ version: 1 }),
+    await api.patch(url).set('Cookie', cookie).send({ version: 1, role: 'STAFF' }),
+  ]) {
+    expect(res.status).toBe(403);
+    expect(res.body.error.details).toEqual({ reason: 'SELF_CHANGE' });
+  }
+  const { body } = await api.patch(url).set('Cookie', cookie).send({ version: 1, role: 'ADMIN', phone: '0911' }).expect(200);
+  expect(body).toMatchObject({ role: 'ADMIN', status: 'ACTIVE', version: 2 });
+});
+
+it('keeps one active ADMIN when two admins lock each other at once', async () => {
+  for (let round = 0; round < 3; round++) {
+    const a = await createAccount({ role: 'ADMIN' });
+    const b = await createAccount({ role: 'ADMIN' });
+    const [cookieA, cookieB] = [await signIn(a), await signIn(b)];
+    const results = await Promise.all([
+      api.post(path + '/' + b.id + '/lock').set('Cookie', cookieA).send({ version: 1 }),
+      api.post(path + '/' + a.id + '/lock').set('Cookie', cookieB).send({ version: 1 }),
+    ]);
+    const statuses = results.map(r => r.status).sort();
+    expect(statuses[0]).toBe(200);
+    expect([401, 403]).toContain(statuses[1]);
+    const { rows } = await db.query(
+      "SELECT count(*)::int AS n FROM account WHERE id = ANY($1) AND status = 'ACTIVE'", [[a.id, b.id]]);
+    expect(rows[0].n).toBe(1);
+  }
+}, 20000);

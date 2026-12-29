@@ -58,8 +58,13 @@ export async function createAccount(client, input) {
   return detail(client, account.id);
 }
 
-export async function changeAccount(client, id, input, action, now) {
-  await accounts.lockAccount(client, id);
+export async function changeAccount(client, actorId, id, input, action, now) {
+  await accounts.lockForChange(client, id);
+  // Người thao tác có thể vừa bị khóa hoặc hạ vai trò trong lúc chờ khóa dòng.
+  const actor = await accounts.get(client, actorId);
+  if (actor.role !== 'ADMIN' || actor.status !== 'ACTIVE') {
+    throw new AppError('FORBIDDEN', 403, 'Không đủ quyền');
+  }
   const before = await detail(client, id);
   if (input.version !== before.version) {
     throw new AppError('STALE_VERSION', 409, 'Tài khoản đã thay đổi, vui lòng tải lại');
@@ -68,6 +73,12 @@ export async function changeAccount(client, id, input, action, now) {
   if (action === 'LOCK') data.status = 'LOCKED';
   if (action === 'UNLOCK') data.status = 'ACTIVE';
   const roleChanged = data.role !== before.role;
+  // Không tự khóa hay đổi vai trò: nhờ vậy hệ thống luôn còn ít nhất một ADMIN hoạt động.
+  if (id === actorId && (action === 'LOCK' || roleChanged)) {
+    throw new AppError('FORBIDDEN', 403, 'Không thể tự khóa hoặc đổi vai trò của chính mình', {
+      reason: 'SELF_CHANGE',
+    });
+  }
   const hash = action === 'RESET_PASSWORD' ? await bcrypt.hash(input.password, 10) : null;
   await accounts.update(client, data, hash);
   if (input.scopes || roleChanged) await setScopes(client, data, input.scopes ?? []);

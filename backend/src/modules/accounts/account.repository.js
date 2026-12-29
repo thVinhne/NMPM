@@ -48,8 +48,12 @@ export async function update(client, data, hash) {
   );
 }
 
-export async function lockAccount(client, id) {
-  await client.query('SELECT id FROM account WHERE id=$1 FOR UPDATE', [id]);
+// Khóa tài khoản đích cùng mọi ADMIN theo thứ tự id để các thao tác quản trị chạy lần lượt.
+// NO KEY UPDATE không xung đột với khóa ngoại audit_log.actor_id nên không gây deadlock.
+export async function lockForChange(client, id) {
+  await client.query(
+    `SELECT id FROM account WHERE id=$1 OR role='ADMIN' ORDER BY id FOR NO KEY UPDATE`, [id],
+  );
 }
 
 export async function credentials(client, email) {

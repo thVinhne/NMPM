@@ -3,7 +3,7 @@ import { list } from './account.repository.js';
 
 export function adminController({ clock }) {
   const change = action => async (client, req, log) => {
-    const { before, after } = await accounts.changeAccount(client, req.params.id, req.body, action, clock.now());
+    const { before, after } = await accounts.changeAccount(client, req.user.id, req.params.id, req.body, action, clock.now());
     await log(action, after.id, before, after);
     return { body: after };
   };
