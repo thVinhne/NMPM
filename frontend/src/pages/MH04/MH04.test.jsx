@@ -27,6 +27,14 @@ async function search(user, people = '30') {
   await user.click(screen.getByRole('button', { name: 'Tìm phòng phù hợp' }));
 }
 
+// MH04 cũng hiện "Đang giữ phòng E101" trong một khung hình trước khi chuyển trang,
+// nên phải chờ tới MH05 rồi mới tìm, nếu không sẽ vớ đúng dòng sắp bị gỡ.
+async function expectHeldOnForm() {
+  await screen.findByRole('heading', { name: 'Lập và gửi hồ sơ' });
+  const banner = screen.getByText(/Đang giữ phòng E101/);
+  expect(banner).toBeInTheDocument();
+}
+
 it('ô giờ chỉ có mốc 00 và 30 trong buổi', async () => {
   expect(timeOptions('MORNING')).toEqual(['07:30', '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30']);
   const user = await open();
@@ -135,7 +143,7 @@ it('đang giữ phòng thì chuyển lượt giữ, không giữ thêm phòng th
   await search(user);
   await user.click(await screen.findByRole('button', { name: 'Chọn phòng' }));
   await user.click(screen.getByRole('button', { name: 'Xác nhận giữ phòng' }));
-  expect(await screen.findByText(/Đang giữ phòng E101/)).toBeInTheDocument();
+  await expectHeldOnForm();
   expect(patches[0].body).toMatchObject({ version: 4, roomId: 2 });
 });
 
@@ -165,6 +173,6 @@ it('lần đổi phòng trước mất phản hồi thì đổi lại được b
   await search(user);
   await user.click(await screen.findByRole('button', { name: 'Chọn phòng' }));
   await user.click(screen.getByRole('button', { name: 'Xác nhận giữ phòng' }));
-  expect(await screen.findByText(/Đang giữ phòng E101/)).toBeInTheDocument();
+  await expectHeldOnForm();
   expect(patches.map(({ body }) => body.version)).toEqual([4, 5]);
 });
