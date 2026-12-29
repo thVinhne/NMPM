@@ -82,14 +82,21 @@ export async function releaseIncidentRange(client, { incidentId, restoreFrom, re
        FROM prior WHERE ends_at > $3
      )
      INSERT INTO room_block (room_id, incident_id, block_type, reason, starts_at, ends_at)
-     SELECT room_id, incident_id, block_type, reason, starts_at, ends_at FROM remaining WHERE starts_at < ends_at`,
+     SELECT room_id, incident_id, block_type, reason, starts_at, ends_at FROM remaining
+     -- Bỏ mẩu dưới 1 ms: API chỉ trả đến mili giây nên không gỡ được, sự cố sẽ không bao giờ đóng.
+     WHERE ends_at - starts_at >= interval '1 millisecond'`,
     [incidentId, restoreFrom, restoreTo],
   );
 }
 
 export async function finishIncident(client, incidentId, now) {
   const { rows } = await client.query(
-    `UPDATE incident SET status = 'RESOLVED', resolved_at = $2, version = version + 1
+    // Còn khoảng chặn thì sự cố vẫn mở, để cán bộ khôi phục tiếp được.
+    `UPDATE incident SET (status, resolved_at) = (
+       SELECT CASE WHEN count(*) > 0 THEN 'UNRESOLVED' ELSE 'RESOLVED' END,
+         CASE WHEN count(*) = 0 THEN $2::timestamptz END
+       FROM room_block WHERE incident_id = $1 AND active
+     ), version = version + 1
      WHERE id = $1 RETURNING id, status, version`, [incidentId, now],
   );
   return rows[0];

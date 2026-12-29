@@ -91,7 +91,7 @@ describe('khôi phục phòng', () => {
     const { requestId } = await seed();
     const { body } = await report(staff).expect(201);
     const done = await restore(staff, body.incidentId).expect(200);
-    expect(done.body).toMatchObject({ status: 'RESOLVED', version: 2,
+    expect(done.body).toMatchObject({ status: 'UNRESOLVED', version: 2,
       results: [{ requestId: Number(requestId), resolution: 'RESTORED' }] });
     const { rows } = await query(`SELECT count(*)::int AS blocks,
       bool_or(tstzrange(starts_at, ends_at, '[]') && tstzrange($1, $2, '[]')) AS overlaps
@@ -179,5 +179,34 @@ describe('khôi phục phòng', () => {
       { event_id: event.id, status: 'MONITORING' },
     ]);
     expect((await query("SELECT id FROM email_outbox WHERE kind = 'RESTORED'")).rowCount).toBe(0);
+  });
+});
+
+describe('sự cố giữ mở khi còn khoảng chặn', () => {
+  const state = async (staff) => (await t.api.get('/api/incidents').set('Cookie', staff).expect(200)).body.items[0];
+  const activeBlocks = async () => (await query('SELECT starts_at, ends_at FROM room_block WHERE active')).rows;
+  const whole = { restoreFrom: at('07:30'), restoreTo: at('11:30') };
+
+  it('khôi phục một phần thì vẫn chưa khắc phục, gỡ hết mới đóng', async () => {
+    const staff = await staffCookie();
+    const { body } = await report(staff).expect(201);
+    const partial = await restore(staff, body.incidentId).expect(200);
+    expect(partial.body).toMatchObject({ status: 'UNRESOLVED', version: 2 });
+    expect(await state(staff)).toMatchObject({ status: 'UNRESOLVED', resolvedAt: null, version: 2 });
+    const done = await restore(staff, body.incidentId, { version: 2, ...whole }).expect(200);
+    expect(done.body).toMatchObject({ status: 'RESOLVED', version: 3 });
+    expect((await state(staff)).resolvedAt).not.toBeNull();
+    expect(await activeBlocks()).toEqual([]);
+  });
+
+  it('khôi phục đoạn cuối rồi đoạn đầu theo giờ API trả về thì không sót khoảng chặn', async () => {
+    const staff = await staffCookie();
+    const { body } = await report(staff).expect(201);
+    await restore(staff, body.incidentId, { restoreFrom: at('10:00'), restoreTo: at('11:30') }).expect(200);
+    const [rest] = await activeBlocks();
+    const done = await restore(staff, body.incidentId,
+      { version: 2, restoreFrom: rest.starts_at.toISOString(), restoreTo: rest.ends_at.toISOString() }).expect(200);
+    expect(done.body.status).toBe('RESOLVED');
+    expect(await activeBlocks()).toEqual([]);
   });
 });

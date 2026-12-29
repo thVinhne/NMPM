@@ -20,7 +20,7 @@
 ## POST /api/incidents/:id/restore (STAFF)
 
 - Request `{ version, restoreFrom, restoreTo }`. `restoreTo` phải sau `restoreFrom`.
-- Response `200 { id, status: 'RESOLVED', version, results: [{ requestId, resolution }] }`. `resolution` là `RESTORED` hoặc `MONITORING` nếu còn nguyên nhân chặn khác. `results` có thể rỗng.
+- Response `200 { id, status, version, results: [{ requestId, resolution }] }`. `status` là `UNRESOLVED` khi sự cố còn khoảng chặn đang hiệu lực, `RESOLVED` khi đã gỡ hết. `resolution` là `RESTORED` hoặc `MONITORING` nếu còn nguyên nhân chặn khác. `results` có thể rỗng.
 - Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 STALE_VERSION`, `409 CONFLICT` (`RESTORE_WINDOW_MISMATCH`), `422 UNDETERMINED`.
 
 ## GET /api/impacts (STAFF)
