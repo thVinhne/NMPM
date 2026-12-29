@@ -1,0 +1,62 @@
+import { AppError } from '../../common/errors.js';
+import { dayDiff, localDateString } from '../../common/tz.js';
+import { checkVersion, required } from './room.service.js';
+import { convertSlots, expandWeekly } from './slot-conversion.js';
+import * as repo from './schedule.repository.js';
+
+export async function confirm({ client, db, log }, data) {
+  await db.lockRooms(client, [data.roomId]);
+  const before = await repo.coverage(client, data);
+  await repo.upsertCoverage(client, data);
+  await log('schedule_coverage', data.roomId + ':' + data.date, before, data);
+  return data;
+}
+
+function interval(data, isClass) {
+  const { startsAt, endsAt } = data.slots ? convertSlots(data.slots) : data;
+  if (!(endsAt > startsAt) || (isClass && (startsAt.getTime() % 60000 || endsAt.getTime() % 60000 ||
+      localDateString(startsAt) !== localDateString(endsAt)))) {
+    throw new AppError('VALIDATION_ERROR', 400, 'Khoảng thời gian không hợp lệ');
+  }
+  return { startsAt, endsAt };
+}
+
+export async function write(ctx, table) {
+  const { client, db, req, log } = ctx;
+  const { id } = req.params;
+  const input = req.body;
+  const isClass = table === 'class_exam_schedule';
+  const roomId = id ? required(await repo.get(client, table, id)).roomId : input.roomId;
+  await db.lockRooms(client, [roomId]);
+  // Re-read after taking the room lock to check the latest committed version.
+  const before = id ? required(await repo.get(client, table, id)) : null;
+  if (before) {
+    checkVersion(before, input.version);
+    if (before.blockType === 'INCIDENT' || before.incidentId) {
+      throw new AppError('FORBIDDEN', 403, 'Khoảng chặn này do mô-đun sự cố quản lý');
+    }
+  }
+  const data = { ...before, ...input };
+  const { startsAt, endsAt } = interval(data, isClass);
+  const first = localDateString(startsAt);
+  const items = [];
+  for (const date of expandWeekly(first, input.repeatWeeks ?? 1)) {
+    const offset = dayDiff(first, date) * 86400000;
+    const saved = await repo.save(client, table, {
+      ...data, startsAt: new Date(+startsAt + offset), endsAt: new Date(+endsAt + offset),
+    });
+    if (!saved) throw new AppError('STALE_VERSION', 409, 'Dữ liệu đã thay đổi');
+    await log(table, saved.id, before, saved);
+    if (input.coverage) await confirm(ctx, { roomId, date, ...input.coverage });
+    items.push(saved);
+  }
+  return isClass && !id ? { items } : items[0];
+}
+
+export async function updateConfig({ client, req, log }) {
+  const before = required(await repo.config(client, true));
+  checkVersion(before, req.body.version);
+  const after = await repo.setConfig(client, req.body.valueMinutes, req.user.id);
+  await log('app_config', 'HOLD_MINUTES', before, after);
+  return after;
+}
