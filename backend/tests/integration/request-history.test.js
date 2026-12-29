@@ -43,3 +43,19 @@ it('TC-14: người đăng ký khác nhận 403 và không nhận nội dung h�
   expect(response.body.error.code).toBe('FORBIDDEN');
   expect(response.text).not.toContain('HS-2026-12-00001');
 });
+
+it('ADMIN xem được chi tiết hồ sơ bất kỳ nhưng không được hủy hay liệt kê', async () => {
+  const { requestId } = await seed('HS-2026-12-00001', '14');
+  const owner = await get(`/api/requests/${requestId}`).expect(200);
+  const admin = await t.signIn('QTV1');
+  await get(`/api/requests/${requestId}`, admin).expect(200, owner.body);
+  await get('/api/requests/999999', admin).expect(404);
+  await t.api.post(`/api/requests/${requestId}/cancel`).set('Cookie', admin).send({ version: 1 }).expect(403);
+  await get('/api/requests', admin).expect(403);
+  expect((await query('SELECT status FROM booking_request')).rows).toEqual([{ status: 'PENDING' }]);
+});
+
+it('cán bộ không xem chi tiết qua API của người đăng ký', async () => {
+  const { requestId } = await seed('HS-2026-12-00001', '14');
+  await get(`/api/requests/${requestId}`, await t.signIn('CB1')).expect(403);
+});

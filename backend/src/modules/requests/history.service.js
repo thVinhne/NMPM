@@ -2,6 +2,11 @@ import { addLocalDays, fromLocal } from '../../common/tz.js';
 import { assertRequestOwner } from './request.service.js';
 import * as repository from './request.repository.js';
 
+// ADMIN xem chỉ đọc: tra chủ hồ sơ để dùng chung đường xem chi tiết. Chủ hồ sơ không bao giờ đổi.
+export async function requestOwnerId(client, requestId) {
+  return (await repository.readRequestDetail(client, requestId))?.applicantId;
+}
+
 export async function listHistory(client, applicantId, { from, to, ...filters }) {
   const items = await repository.listRequests(client, applicantId, {
     ...filters, from: from && fromLocal(from, '00:00'), until: to && fromLocal(addLocalDays(to, 1), '00:00'),
