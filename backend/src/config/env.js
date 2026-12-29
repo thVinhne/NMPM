@@ -12,6 +12,8 @@ export function loadConfig(env) {
       port: Number(env.SMTP_PORT ?? 1025),
       from: env.SMTP_FROM ?? 'no-reply@roombooking.local',
     },
+    // Mặc định bật ở production; đặt COOKIE_SECURE=false khi triển khai nội bộ chỉ có HTTP.
+    cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production',
     adminEmail: env.ADMIN_EMAIL,
     adminPassword: env.ADMIN_PASSWORD,
   };

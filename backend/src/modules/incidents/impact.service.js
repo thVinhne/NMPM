@@ -49,6 +49,7 @@ export function impactService({ db, audit, clock, services }) {
     const inserted = new Set(ids);
     const affected = rows.filter(({ requestId }) => inserted.has(requestId));
     for (const request of affected.filter(({ status }) => status === 'APPROVED')) {
+      if (await repository.alreadyWarned(client, eventId, request.requestId)) continue;
       await warn(client, eventId, event, request);
     }
     return { invalidatedHolds, pendingRequestIds: idsByStatus(affected, 'PENDING'),

@@ -66,6 +66,6 @@ Dấu `?` chỉ trường tùy chọn. Lỗi có dạng `{ error: { code, messag
 
 ## POST /api/impact-preview (ADMIN)
 
-- Request `{ kind: 'ROOM' | 'SCHEDULE' | 'BLOCK', roomId, startsAt, endsAt: string | null, unsuitableFor?: { capacity?, equipment?: [{ equipmentId, quantity }] } }`
+- Request `{ kind: 'ROOM' | 'SCHEDULE' | 'BLOCK', roomId, startsAt, endsAt: string | null, unsuitableFor?: { capacity?, equipment?: [{ equipmentId, quantity }] }, repeatWeeks?, id?, active? }`. `repeatWeeks` chỉ dùng khi thêm lịch mới; `id` là lịch hoặc khoảng chặn đang sửa, kèm `active` nếu đổi trạng thái. Lượt đặt đã qua giờ không được tính
 - Response 200 `{ invalidatedHolds, pending, approved }`
 - Errors 400 VALIDATION_ERROR | 404 NOT_FOUND | 401 UNAUTHENTICATED | 403 FORBIDDEN

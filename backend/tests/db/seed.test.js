@@ -139,6 +139,12 @@ describe('runSeed', () => {
     expect(await count('app_config')).toBe(0);
   });
 
+  it.each(['x', 'abcdefgh', 'Abcdefgh1'])('từ chối mật khẩu quản trị viên yếu %s và không ghi gì', async (adminPassword) => {
+    await expect(runSeed({ config: { adminEmail: 'a@b.c', adminPassword }, roomsFile: ROOMS_FILE }))
+      .rejects.toThrow(/ADMIN_PASSWORD/);
+    expect(await count('account')).toBe(0);
+  });
+
   it('ném lỗi và không ghi gì khi thiếu ADMIN_EMAIL hoặc ADMIN_PASSWORD', async () => {
     await expect(
       runSeed({ config: { adminEmail: '', adminPassword: 'x' }, roomsFile: ROOMS_FILE }),

@@ -65,6 +65,11 @@ export async function credentials(client, email) {
   return account(rows[0]);
 }
 
+export async function passwordHash(client, email) {
+  const { rows } = await client.query('SELECT password_hash AS hash FROM account WHERE lower(email) = $1', [email]);
+  return rows[0]?.hash;
+}
+
 export async function get(client, id) {
   const { rows } = await client.query(
     `SELECT ${fields} FROM account WHERE id = $1`, [id],

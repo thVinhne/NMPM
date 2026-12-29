@@ -4,10 +4,6 @@ import { staffCanAccessRoom, listStaffRoomIds } from '../../src/modules/accounts
 
 it('limits access to assigned buildings or campuses and deduplicates overlapping scopes', async () => {
   const { staff } = await createBaseData();
-  await db.query(`CREATE TABLE IF NOT EXISTS room (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, building_id bigint REFERENCES building,
-    code text, name text, floor int, capacity int
-  )`);
   await db.query(`INSERT INTO campus(code,name) VALUES ('LT','LT'), ('X','X');
     INSERT INTO building(campus_id,code,name) VALUES (1,'E','E'), (1,'D','D'), (2,'X','X');
     INSERT INTO room(building_id,code,name,floor,capacity)

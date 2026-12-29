@@ -57,7 +57,8 @@ export function approvalService({ db, audit, services }) {
       return { ...availability, suggestions: rooms.filter((candidate) =>
         candidate.id !== roomId && roomIds.has(candidate.id) && candidate.availability === 'FREE'),
       };
-    } catch {
+    } catch (error) {
+      console.error({ task: 'conflict-check', requestId, error });
       return { result: 'UNDETERMINED', conflicts: [], suggestions: [] };
     }
   }

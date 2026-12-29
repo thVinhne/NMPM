@@ -3,10 +3,13 @@ import { AppError } from '../../common/errors.js';
 import * as accounts from './account.repository.js';
 import { createSession, revokeAllSessions } from './session.service.js';
 
-export async function registerAccount(client, input) {
+// bcrypt chạy trước giao dịch: không giữ kết nối hay khóa dòng trong lúc băm.
+export const hashPassword = password => bcrypt.hash(password, 10);
+
+export async function registerAccount(client, input, hash) {
   const account = await accounts.insert(client, {
     ...input, role: 'APPLICANT', defaultUnitName: input.unitName,
-  }, await bcrypt.hash(input.password, 10));
+  }, hash);
   const { id, email, fullName, role } = account;
   return { id, email, fullName, role };
 }
@@ -14,12 +17,19 @@ export async function registerAccount(client, input) {
 // Also perform a bcrypt comparison for unknown addresses.
 const dummyHash = bcrypt.hash('unused', 10);
 
-export async function login(client, { email, password }, now, ttlHours) {
+const wrongCredentials = () => new AppError('UNAUTHENTICATED', 401, 'Email hoặc mật khẩu chưa đúng');
+
+export async function verifyPassword(db, { email, password }) {
+  const hash = await accounts.passwordHash(db, email);
+  const matches = await bcrypt.compare(password, hash ?? await dummyHash);
+  if (!hash || !matches) throw wrongCredentials();
+  return hash;
+}
+
+export async function login(client, { email }, verifiedHash, now, ttlHours) {
   const account = await accounts.credentials(client, email);
-  const matches = await bcrypt.compare(password, account?.passwordHash ?? await dummyHash);
-  if (!account || !matches) {
-    throw new AppError('UNAUTHENTICATED', 401, 'Email hoặc mật khẩu chưa đúng');
-  }
+  // Mật khẩu có thể vừa được đặt lại sau khi đã kiểm tra.
+  if (!account || account.passwordHash !== verifiedHash) throw wrongCredentials();
   if (account.status === 'LOCKED') {
     throw new AppError('FORBIDDEN', 403, 'Tài khoản bị khóa', { reason: 'ACCOUNT_LOCKED' });
   }

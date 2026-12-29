@@ -5,7 +5,7 @@ export async function findAffectedBookings(client, { roomId, startsAt, endsAt, u
        a.email, p.code AS "roomCode", p.name AS "roomName"
      FROM room_booking b JOIN room p ON p.id = b.room_id
      LEFT JOIN booking_request r ON r.id = b.request_id LEFT JOIN account a ON a.id = r.applicant_id
-     WHERE b.room_id = $1 AND tstzrange(b.starts_at, b.ends_at, '[]') && tstzrange($2::timestamptz, $3::timestamptz, '[]')
+     WHERE b.room_id = $1 AND b.ends_at > $4 AND tstzrange(b.starts_at, b.ends_at, '[]') && tstzrange($2::timestamptz, $3::timestamptz, '[]')
        AND ((b.status = 'TEMP_HOLD' AND b.hold_expires_at >= $4)
          OR (b.status IN ('REQUEST_HOLD', 'APPROVED') AND r.status IN ('PENDING', 'APPROVED')))
        AND ($7::boolean OR b.attendee_count > $5 OR EXISTS (
@@ -20,6 +20,19 @@ export async function findAffectedBookings(client, { roomId, startsAt, endsAt, u
     ],
   );
   return rows;
+}
+
+// Cùng một lịch hoặc khoảng chặn được sửa lại, và hồ sơ còn đang theo dõi ảnh hưởng trước đó của nó.
+export async function alreadyWarned(client, eventId, requestId) {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM impact_event e JOIN audit_log a ON a.id = e.audit_log_id
+     JOIN audit_log earlier_log ON earlier_log.object_type = a.object_type AND earlier_log.object_id = a.object_id
+     JOIN impact_event earlier ON earlier.audit_log_id = earlier_log.id AND earlier.id <> e.id
+       AND earlier.event_type = e.event_type
+     JOIN request_impact i ON i.event_id = earlier.id AND i.request_id = $2 AND i.status = 'MONITORING'
+     WHERE e.id = $1 AND e.event_type = 'SCHEDULE_CHANGE' LIMIT 1`, [eventId, requestId],
+  );
+  return rowCount > 0;
 }
 
 export async function findRecordedImpact(client, event) {

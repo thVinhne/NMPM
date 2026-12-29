@@ -6,6 +6,7 @@ export async function checkAvailability(client, criteria, { throwOnReadError = f
     rows = await findRoomAvailability(client, criteria);
   } catch (error) {
     if (throwOnReadError) throw error;
+    console.error({ task: 'availability', error });
     return { result: 'UNDETERMINED', conflicts: [] };
   }
   if (!rows[0]?.hasCoverage) return { result: 'UNDETERMINED', conflicts: [] };
