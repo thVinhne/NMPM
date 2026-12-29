@@ -4,16 +4,16 @@ Hệ thống mượn phòng học tại cơ sở Linh Trung: người đăng ký
 
 Kiến trúc ba tầng: React (Vite, MUI) → Express → PostgreSQL. Một tiến trình worker chạy riêng để gửi email và xử lý việc định kỳ.
 
-> **Trạng thái ngày 29/12/2026:** `main` mới có phần nền (CSDL, migration, seed, khung ứng dụng). Các API nghiệp vụ, worker và giao diện đang chờ hợp nhất ở pull request #14–#16 và #18–#21. Trước khi các pull request này vào `main`, `npm run dev` chỉ bật được API (worker báo thiếu file), `GET /api/auth/me` trả 404 và chưa có test giao diện. Xóa đoạn này sau khi hợp nhất xong.
+> **Trạng thái:** `main` đã có đủ backend (API và worker). Giao diện đang chờ hợp nhất ở [pull request #21](https://github.com/thVinhne/NMPM/pull/21); cho đến lúc đó, phần `frontend` chỉ in thông báo "chua co" và các mục đánh dấu **(cần giao diện)** chưa dùng được. Xóa đoạn này và các dấu đó sau khi #21 được hợp nhất.
 
 ## Yêu cầu
 
 | Công cụ | Phiên bản | Ghi chú |
 |---|---|---|
-| Node.js | nhánh 22: từ 22.22.2; nhánh 24: từ 24.15 | kèm npm; thư viện test giao diện (`jsdom`) yêu cầu mức này |
+| Node.js | nhánh 22: từ 22.22.2; nhánh 24: từ 24.15 | kèm npm. Backend chạy được từ 22.12; mức ghi ở đây do thư viện test giao diện (`jsdom`) yêu cầu |
 | PostgreSQL | 14 trở lên | cần extension `btree_gist` (bộ cài chính thức trên Windows đã kèm sẵn) |
 | Mailpit | bản mới nhất | máy chủ SMTP giả để xem email khi phát triển |
-| Microsoft Edge | | chỉ cần cho `npm run test:e2e`; Windows đã có sẵn |
+| Microsoft Edge | | chỉ cần cho `npm run test:e2e` **(cần giao diện)**; Windows đã có sẵn |
 
 Cài Mailpit trên Windows:
 
@@ -89,21 +89,24 @@ Sửa `.env` cho đúng máy của bạn. `.env` chứa mật khẩu và đã đ
 | `PORT` | cổng API (mặc định 3000) |
 | `SESSION_COOKIE_NAME`, `SESSION_TTL_HOURS` | tên cookie phiên (`sid`) và thời hạn phiên tính bằng giờ (24) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | máy chủ gửi email (mặc định là Mailpit ở `localhost:1025`) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | tài khoản quản trị viên đầu tiên do `npm run seed` tạo |
+| `COOKIE_SECURE` | để trống: cookie phiên chỉ gửi qua HTTPS khi `NODE_ENV=production`. Đặt `false` nếu triển khai nội bộ chỉ có HTTP |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | tài khoản quản trị viên đầu tiên do `npm run seed` tạo. Mật khẩu từ 8 ký tự, có chữ hoa, chữ số và ký tự đặc biệt, tối đa 72 byte |
 
 Nếu mật khẩu PostgreSQL có ký tự đặc biệt (`@`, `#`, `:`, `/`…), hãy mã hóa kiểu URL trong chuỗi kết nối (ví dụ `@` viết thành `%40`, `#` thành `%23`).
 
 ### 4. Cài thư viện và khởi tạo dữ liệu
 
 ```powershell
-npm install
+npm ci
 ```
+
+`npm ci` cài đúng phiên bản trong `package-lock.json`. Chỉ dùng `npm install` khi bạn thêm hoặc nâng thư viện.
 
 ```powershell
 npm run migrate
 ```
 
-`migrate` áp dụng 4 file trong `backend/db/migrations/`. Chạy lại thì chỉ áp dụng file mới.
+`migrate` áp dụng 5 file trong `backend/db/migrations/`. Chạy lại thì in `Không có migration mới.`
 
 ```powershell
 npm run seed
@@ -119,13 +122,13 @@ Mở Mailpit ở một cửa sổ riêng:
 mailpit
 ```
 
-Rồi chạy API, worker và giao diện cùng lúc:
+Rồi chạy API, worker và giao diện cùng lúc (ở cửa sổ khác):
 
 ```powershell
 npm run dev
 ```
 
-- Giao diện: http://localhost:5173
+- Giao diện **(cần giao diện)**: http://localhost:5173
 - API: http://localhost:3000/api
 - Email đã gửi: http://localhost:8025
 
@@ -137,7 +140,11 @@ curl.exe -i http://localhost:3000/api/auth/me
 
 Nhấn `Ctrl+C` để dừng.
 
-### Bắt đầu sử dụng
+Có thể chạy riêng từng phần: `node backend/src/server.js` (API), `npm run worker` (worker).
+
+Worker chạy mỗi 30 giây, gửi email trong hàng đợi và thu hồi chỗ giữ tạm quá hạn.
+
+### Bắt đầu sử dụng **(cần giao diện)**
 
 1. Đăng nhập tại http://localhost:5173 bằng `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 2. Quản trị viên tạo tài khoản cán bộ và gán phạm vi quản lý. Người đăng ký tự tạo tài khoản ở trang đăng ký.
@@ -149,7 +156,9 @@ Nhấn `Ctrl+C` để dừng.
 npm test
 ```
 
-Chạy test backend (Vitest trên PostgreSQL thật, `DATABASE_URL_TEST`) rồi test giao diện.
+Chạy test backend (Vitest trên PostgreSQL thật, `DATABASE_URL_TEST`) rồi test giao diện **(cần giao diện)**. Một test gửi thư thật được bỏ qua nếu Mailpit chưa chạy.
+
+**(cần giao diện)**
 
 ```powershell
 npm run test:e2e
@@ -157,7 +166,7 @@ npm run test:e2e
 
 Chạy test giao diện bằng Playwright trên Edge, dùng `DATABASE_URL_E2E`. Lệnh tự áp dụng migration, nạp lại dữ liệu kiểm thử và bật API, worker, Vite; không cần chạy `npm run dev` trước. Bật Mailpit nếu muốn kiểm tra cả email. Dùng trình duyệt khác bằng biến môi trường `E2E_CHANNEL` (ví dụ `chrome`).
 
-Chỉ nạp dữ liệu kiểm thử để thử tay:
+Chỉ nạp dữ liệu kiểm thử vào `DATABASE_URL_E2E` để thử tay (xóa dữ liệu cũ của cơ sở đó):
 
 ```powershell
 npm run e2e:seed
@@ -179,7 +188,7 @@ Quy ước nhánh, commit và phân công nằm ở [docs/plans/00-overview.md](
 
 ## Tăng cường khi triển khai
 
-Bảng `audit_log` đã có trigger chặn `UPDATE` và `DELETE`. Khi triển khai, cho ứng dụng kết nối bằng một vai trò riêng, **không phải** superuser và không sở hữu bảng (vai trò chạy migration là vai trò khác), rồi thu hồi quyền sửa nhật ký:
+Bảng `audit_log` đã có trigger chặn `UPDATE`, `DELETE` và `TRUNCATE`. Khi triển khai, cho ứng dụng kết nối bằng một vai trò riêng, **không phải** superuser và không sở hữu bảng (vai trò chạy migration là vai trò khác), rồi thu hồi quyền sửa nhật ký:
 
 ```sql
 -- Chạy bằng vai trò sở hữu bảng, sau npm run migrate. Thay room_app và mật khẩu.
@@ -191,14 +200,20 @@ REVOKE UPDATE, DELETE ON audit_log FROM room_app;
 
 `DATABASE_URL` của ứng dụng dùng `room_app`; khi chạy `npm run migrate` thì đặt `DATABASE_URL` là vai trò sở hữu bảng. Sau mỗi migration tạo bảng mới, cấp quyền cho `room_app` trên bảng đó.
 
-Ngoài ra đổi `ADMIN_PASSWORD` mặc định trước khi chạy `npm run seed`.
+Ngoài ra:
+
+- Đổi `ADMIN_PASSWORD` mặc định trước khi chạy `npm run seed`.
+- Đặt `NODE_ENV=production` và phục vụ qua HTTPS; nếu chỉ có HTTP thì đặt `COOKIE_SECURE=false`, nếu không đăng nhập xong vẫn bị `401`.
 
 ## Lỗi thường gặp
 
 | Hiện tượng | Cách xử lý |
 |---|---|
+| `npm ci` cảnh báo `EBADENGINE` **(cần giao diện)** | phiên bản Node thấp hơn mức ở mục Yêu cầu; nâng Node |
 | `Thiếu biến môi trường bắt buộc: DATABASE_URL` | chưa tạo `.env` ở thư mục gốc (bước 3) |
 | `password authentication failed` | sai mật khẩu trong chuỗi kết nối, hoặc chưa mã hóa ký tự đặc biệt |
 | `database "..." does not exist` | chưa tạo cơ sở dữ liệu (bước 2) |
+| `ADMIN_PASSWORD phải từ 8 ký tự...` | đặt mật khẩu đủ mạnh trong `.env` rồi chạy lại `npm run seed` |
+| `ADMIN_EMAIL (...) đã thuộc tài khoản không phải quản trị viên` | đổi `ADMIN_EMAIL` sang địa chỉ chưa có tài khoản |
 | Cổng 3000 hoặc 5173 đã bị dùng | tắt tiến trình đang chiếm cổng, thường là một `npm run dev` khác |
 | Không thấy email | kiểm tra Mailpit đang chạy và worker không báo lỗi; worker quét 30 giây một lần |
