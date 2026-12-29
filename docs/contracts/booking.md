@@ -6,7 +6,7 @@ Lỗi có dạng `{ error: { code, message, details?, correlationId } }`. Dữ l
 
 `dayPartCode` là `MORNING` (07:30–11:50) hoặc `AFTERNOON` (12:40–17:00). Hai mốc phải cùng ngày, nằm trong buổi, vào phút 00 hoặc 30 và có giây bằng 0. Khoảng đặt tối thiểu một giờ. Ngày sử dụng cách ngày đặt từ 7 đến 14 ngày, kể cả hai đầu.
 
-Lỗi `409 CONFLICT` luôn có `details.reason` thuộc `HOLD_EXPIRED`, `OPERATION_REUSED`, `ROOM_UNSUITABLE`, `START_TIME_PASSED` hoặc `ROOM_BUSY`. `409 STALE_VERSION` yêu cầu tải lại dữ liệu trước khi thử lưu lại.
+Lỗi `409 CONFLICT` luôn có `details.reason`. Các mã của luồng đặt phòng gồm `HOLD_EXPIRED`, `OPERATION_REUSED`, `ROOM_UNSUITABLE`, `START_TIME_PASSED`, `ROOM_BUSY` và `REQUEST_NOT_CANCELLABLE`. `409 STALE_VERSION` yêu cầu tải lại dữ liệu trước khi thử lưu lại.
 
 - `EquipmentNeed` = `{ equipmentId, quantity }`.
 - `Room` = `{ id, code, name, buildingId, floor, capacity, availability, equipment: [{ equipmentId, name, quantity }] }`.
@@ -21,7 +21,7 @@ Lỗi `409 CONFLICT` luôn có `details.reason` thuộc `HOLD_EXPIRED`, `OPERATI
 ## POST /api/holds (APPLICANT)
 
 - Request `{ roomId, dayPartCode, startsAt, endsAt, attendeeCount, equipment: EquipmentNeed[] }`.
-- Response `201 Hold`. Dùng `holdExpiresAt` để hiển thị thời gian còn lại. Hạn được tính từ thời gian giữ chỗ cấu hình trên server.
+- Response `201 Hold`. Dùng `holdExpiresAt` để hiển thị thời gian còn lại. Hạn được tính từ thời gian giữ chỗ cấu hình trên server. Mỗi người chỉ giữ một phòng cùng lúc: giữ chỗ mới thành công thì chỗ giữ tạm cũ được nhả; thất bại thì chỗ cũ giữ nguyên.
 - Errors `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` (`ROOM_UNSUITABLE`, `ROOM_BUSY`), `422 UNDETERMINED`.
 
 ## PATCH /api/holds/:id (APPLICANT)
