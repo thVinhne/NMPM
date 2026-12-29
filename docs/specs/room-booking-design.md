@@ -363,7 +363,7 @@ Tiền tố `/api`. Mọi API ngoài `register`, `login` yêu cầu phiên.
 | Lịch | `GET,POST,PATCH /schedules`; `GET,PUT /schedule-coverage`; `GET,POST,PATCH /room-blocks`; `GET,PUT /config/hold-minutes` | ADMIN |
 | Xem trước ảnh hưởng | `POST /impact-preview` | ADMIN |
 | Tìm và giữ chỗ | `POST /room-search`; `POST /holds`; `PATCH /holds/:id`; `DELETE /holds/:id` | APPLICANT |
-| Hồ sơ | `POST /requests`; `GET /requests`; `GET /requests/:id`; `POST /requests/:id/cancel` | APPLICANT (của mình) |
+| Hồ sơ | `POST /requests`; `GET /requests`; `GET /requests/:id`; `POST /requests/:id/cancel` | APPLICANT (của mình); riêng `GET /requests/:id` cho thêm ADMIN, chỉ xem |
 | Xử lý hồ sơ | `GET /staff/requests`; `GET /staff/requests/:id`; `POST /staff/requests/:id/conflict-check`; `POST /staff/requests/:id/approve`; `POST /staff/requests/:id/reject` | STAFF |
 | Sự cố | `GET,POST /incidents`; `POST /incidents/:id/restore`; `GET /impacts`; `POST /impacts/:requestId/change-room` | STAFF |
 | Email | `GET /emails`; `GET /emails/:id` | ADMIN |
