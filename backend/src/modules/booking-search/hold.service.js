@@ -41,8 +41,13 @@ export function holdService({ db, audit }) {
 
   async function createHold(client, booking, now, correlationId) {
     assertBookingWindow(booking, now);
-    await db.lockRooms(client, [booking.roomId]);
-    await expireStaleHolds(client, [booking.roomId], now);
+    // Mỗi người chỉ giữ một phòng: nhả chỗ giữ tạm cũ trước khi kiểm tra phòng mới.
+    // Cùng một giao dịch, nên giữ phòng mới thất bại thì chỗ cũ vẫn còn.
+    await repository.lockApplicant(client, booking.applicantId);
+    const roomIds = [...new Set([booking.roomId, ...await repository.listTempHoldRoomIds(client, booking.applicantId)])];
+    await db.lockRooms(client, roomIds);
+    await expireStaleHolds(client, roomIds, now);
+    const previous = await repository.releaseTempHolds(client, booking.applicantId, now);
     await assertRoomAvailable(client, booking, now);
     const minutes = await repository.readHoldMinutes(client);
     const holdExpiresAt = new Date(now.getTime() + minutes * MINUTE_MS);
@@ -51,6 +56,11 @@ export function holdService({ db, audit }) {
     const after = holdView({ ...booking, id, holdExpiresAt, version: 1 });
     await audit.write(client, { actorId: booking.applicantId, objectType: 'HOLD', objectId: id,
       action: 'HOLD_CREATE', after, correlationId });
+    for (const old of previous.filter(({ status }) => status === 'RELEASED')) {
+      await audit.write(client, { actorId: booking.applicantId, objectType: 'HOLD', objectId: old.id,
+        action: 'HOLD_RELEASE', reason: 'Giữ phòng khác', before: { status: 'TEMP_HOLD', roomId: Number(old.roomId) },
+        after: { status: 'RELEASED' }, correlationId });
+    }
     return after;
   }
 

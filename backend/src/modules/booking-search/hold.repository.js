@@ -3,6 +3,27 @@ export async function lockHold(client, holdId) {
   await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [holdId]);
 }
 
+// Xếp hàng các lần giữ chỗ của cùng một người, để hai yêu cầu song song không cùng giữ hai phòng.
+export async function lockApplicant(client, applicantId) {
+  await client.query('SELECT pg_advisory_xact_lock(10, hashtext($1::text))', [applicantId]);
+}
+
+export async function listTempHoldRoomIds(client, applicantId) {
+  const { rows } = await client.query(
+    "SELECT room_id FROM room_booking WHERE applicant_id = $1 AND status = 'TEMP_HOLD'", [applicantId],
+  );
+  return rows.map((row) => Number(row.room_id));
+}
+
+export async function releaseTempHolds(client, applicantId, now) {
+  const { rows } = await client.query(
+    `UPDATE room_booking SET status = CASE WHEN hold_expires_at < $2 THEN 'EXPIRED' ELSE 'RELEASED' END, ended_at = $2
+     WHERE applicant_id = $1 AND status = 'TEMP_HOLD'
+     RETURNING id, room_id AS "roomId", status`, [applicantId, now],
+  );
+  return rows;
+}
+
 export async function locateHold(client, holdId) {
   const { rows } = await client.query(
     'SELECT room_id AS "roomId", applicant_id AS "applicantId" FROM room_booking WHERE id = $1', [holdId],

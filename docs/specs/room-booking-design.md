@@ -127,6 +127,7 @@ Ca thực hành (cài đặt trong mã nguồn): Sáng 1 07:30–09:35, Sáng 2 
 - Đổi phòng, giờ hoặc nhu cầu khi đang giữ: Service `UPDATE` chính dòng `TEMP_HOLD` trong một giao dịch; `hold_expires_at` và `created_at` không đổi; phòng mới bận thì dòng cũ giữ nguyên.
 - Chỗ giữ hết hạn: worker chuyển sang `EXPIRED` chậm nhất 1 phút sau hạn; Service cũng chuyển ngay trong giao dịch khi người khác giữ lại phòng đó. Chỗ giữ quá hạn mất hiệu lực ngay, không chờ worker.
 - Bỏ đăng ký trước khi gửi hồ sơ giải phóng chỗ giữ.
+- Mỗi người đăng ký chỉ có một chỗ giữ tạm cùng lúc: tạo chỗ giữ mới thì nhả chỗ cũ trong cùng giao dịch; tạo thất bại thì giữ nguyên chỗ cũ. Hồ sơ đã gửi không tính là chỗ giữ tạm.
 
 ### Hồ sơ
 - Một hồ sơ: một phòng, một ngày, một buổi. Mã hồ sơ dạng `HS-YYYY-MM-NNNNN` (ví dụ `HS-2026-12-00142`), số thứ tự theo tháng, tối thiểu 5 chữ số, cấp từ `request_counter`.

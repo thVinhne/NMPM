@@ -91,3 +91,46 @@ describe('TC-10: hai người giữ cùng phòng', () => {
     expect((await query("SELECT id FROM room_booking WHERE status = 'TEMP_HOLD'")).rowCount).toBe(1);
   });
 });
+
+describe('mỗi người chỉ giữ một phòng', () => {
+  const room = (code) => ({ roomId: Number(t.fixture.rooms[code].id) });
+  const bookings = async () => (await query('SELECT id, status FROM room_booking ORDER BY id')).rows
+    .map(({ id, status }) => [Number(id), status]);
+
+  it('giữ phòng mới thì nhả chỗ giữ tạm cũ và ghi nhật ký', async () => {
+    const { body: first } = await t.hold().expect(201);
+    const { body: second } = await t.hold(room('E101')).expect(201);
+    expect(await bookings()).toEqual([[first.id, 'RELEASED'], [second.id, 'TEMP_HOLD']]);
+    expect((await query("SELECT object_id FROM audit_log WHERE action = 'HOLD_RELEASE'")).rows)
+      .toEqual([{ object_id: String(first.id) }]);
+  });
+
+  it('giữ lại chính phòng đang giữ với khung giờ chồng lên vẫn được', async () => {
+    await t.hold().expect(201);
+    await t.hold({ startsAt: '2026-12-14T09:00:00+07:00', endsAt: '2026-12-14T11:00:00+07:00' }).expect(201);
+  });
+
+  it('giữ phòng mới thất bại thì chỗ cũ còn nguyên', async () => {
+    const { body: first } = await t.hold().expect(201);
+    await createBlock({ ...t.holdData(room('E101')) });
+    await t.hold(room('E101')).expect(409);
+    expect(await bookings()).toEqual([[first.id, 'TEMP_HOLD']]);
+  });
+
+  it('không nhả chỗ đã gửi thành hồ sơ hay chỗ giữ của người khác', async () => {
+    const { body: mine } = await t.hold().expect(201);
+    await t.api.post('/api/requests').set('Cookie', t.cookie).send({ operationId: crypto.randomUUID(),
+      holdId: mine.id, unitName: 'Khoa', activityName: 'Họp', purpose: 'Sinh hoạt' }).expect(201);
+    const { body: theirs } = await t.hold(room('F101'), await t.signIn('NDK2')).expect(201);
+    const { body: next } = await t.hold(room('E101')).expect(201);
+    expect(await bookings()).toEqual([[mine.id, 'REQUEST_HOLD'], [theirs.id, 'TEMP_HOLD'], [next.id, 'TEMP_HOLD']]);
+  });
+
+  it('hai yêu cầu giữ hai phòng cùng lúc chỉ còn một chỗ giữ', async () => {
+    for (let round = 0; round < 5; round++) {
+      const outcomes = await runConcurrently([() => t.hold(room('D101')), () => t.hold(room('E101'))]);
+      expect(outcomes.map(({ value }) => value?.status)).toEqual([201, 201]);
+      expect((await query("SELECT id FROM room_booking WHERE status = 'TEMP_HOLD'")).rowCount).toBe(1);
+    }
+  });
+});
