@@ -32,7 +32,7 @@ export function RestoreDialog({ incident, onRestored, onClose }) {
         <Field label="Đến" type="datetime-local" value={to} onChange={setTo} error={problem} />
       </Stack>
       <Typography variant="body2" color="text.secondary">
-        Sự cố chuyển sang Đã khắc phục sau khi lưu. Phần thời gian không khôi phục vẫn bị chặn.
+        Phần thời gian không khôi phục vẫn bị chặn. Sự cố chỉ chuyển sang Đã khắc phục khi không còn khoảng chặn nào.
       </Typography>
     </ConfirmDialog>
   );
