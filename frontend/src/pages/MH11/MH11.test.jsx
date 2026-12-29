@@ -107,3 +107,13 @@ it('thời gian giữ chỗ phải lớn hơn 0, cấu hình vừa đổi thì y
   await user.click(screen.getByRole('button', { name: 'Lưu' }));
   expect(await screen.findByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
 });
+
+it('đổi cơ sở của tòa đang có cán bộ phụ trách thì hiện lý do của máy chủ, không báo trùng mã', async () => {
+  api('patch', '/api/buildings/1', fail(409, 'CONFLICT', { reason: 'BUILDING_IN_SCOPE' }));
+  const user = await open('catalog');
+  await user.click(await screen.findByRole('button', { name: 'Sửa Dãy D' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.click(dialog.getByRole('button', { name: 'Lưu' }));
+  expect(await dialog.findByText('Lỗi thử')).toBeInTheDocument();
+  expect(dialog.queryByText('Mã hoặc tên đã được dùng.')).not.toBeInTheDocument();
+});

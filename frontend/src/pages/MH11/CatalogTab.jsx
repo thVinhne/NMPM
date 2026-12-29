@@ -35,7 +35,8 @@ function CatalogDialog({ kind, item, campuses, onSaved, onClose }) {
     });
   }
 
-  const duplicate = error?.status === 409;
+  // 409 có reason là lỗi nghiệp vụ khác (ví dụ tòa đang có cán bộ phụ trách): hiện thông báo của máy chủ.
+  const duplicate = error?.status === 409 && !error.reason;
   return (
     <ConfirmDialog title={`${item.id ? 'Sửa' : 'Thêm'} ${title.toLowerCase()}`} confirmLabel="Lưu" busy={busy} error={duplicate ? null : error}
       onConfirm={submit} onClose={onClose}>

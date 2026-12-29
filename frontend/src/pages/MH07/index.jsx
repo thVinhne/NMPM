@@ -11,7 +11,6 @@ import { StatusChip } from '../../components/StatusChip.jsx';
 import { useCatalog } from '../../hooks/useCatalog.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { CancelDialog } from './CancelDialog.jsx';
-import { EmailOnlyRequest } from './EmailOnlyRequest.jsx';
 import { Timeline } from './Timeline.jsx';
 
 const ONE_DAY = 24 * 60 * 60 * 1000;
@@ -37,7 +36,8 @@ export function RequestDetailPage() {
 
   const now = serverNow();
   const readOnly = params.get('mode') === 'readonly' || user.role !== 'APPLICANT';
-  const open = request && ['PENDING', 'APPROVED'].includes(request.status) && new Date(request.endsAt) > now;
+  // Hồ sơ Chờ xử lý hủy được bất kỳ lúc nào; hồ sơ Đã duyệt chỉ khi chưa qua giờ sử dụng.
+  const open = request && (request.status === 'PENDING' || (request.status === 'APPROVED' && new Date(request.endsAt) > now));
   const tooLate = open && request.status === 'APPROVED' && new Date(request.startsAt) - now < ONE_DAY;
 
   function reload() {
@@ -57,10 +57,6 @@ export function RequestDetailPage() {
 
   // PA03: quản trị viên xem MH07 từ MH14 rồi quay về MH14.
   const backToEmails = <Button component={Link} to={`/admin/emails${params.get('email') ? `?id=${params.get('email')}` : ''}`}>Quay về Theo dõi email</Button>;
-  if (user.role === 'ADMIN' && !request && state.error?.status === 403) {
-    return <EmailOnlyRequest id={Number(id)} back={backToEmails} />;
-  }
-
   return (
     <LoadState {...state}>
       {request && (

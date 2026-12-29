@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { users } from '../../mocks/handlers/auth.js';
@@ -88,14 +88,24 @@ it('chế độ chỉ xem không có nút hủy', async () => {
   expect(screen.queryByRole('button', { name: 'Hủy hồ sơ' })).not.toBeInTheDocument();
 });
 
-it('quản trị viên bị máy chủ chặn thì xem được thông tin từ email và quay về MH14', async () => {
-  const email = { id: 5, requestId: 7, requestCode: 'HS-7', kind: 'REJECTED', recipient: 'nguoidk01@example.com', status: 'UNSENT', createdAt: '2026-12-10T02:06:00Z' };
-  api('get', URL, fail(403, 'FORBIDDEN'));
-  api('get', '/api/emails', { items: [email, { ...email, id: 6, requestId: 8 }] });
-  api('get', '/api/emails/5', { ...email, attempts: [], content: { activityName: 'Tọa đàm', roomCode: 'D101', reasonType: 'OTHER', reason: 'Trùng lịch' } });
+it('quản trị viên mở từ MH14 xem đủ hồ sơ, quay về đúng email và không hủy được', async () => {
+  api('get', URL, requestDetail());
   renderApp('/requests/7?mode=readonly&email=5', users.ADMIN);
-  expect(await screen.findByRole('heading', { name: 'Tọa đàm' })).toBeInTheDocument();
-  expect(screen.getByText('Lý do khác: Trùng lịch')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Tọa đàm học tập' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Quay về Theo dõi email' })).toHaveAttribute('href', '/admin/emails?id=5');
+  expect(screen.queryByRole('button', { name: 'Hủy hồ sơ' })).not.toBeInTheDocument();
+});
+
+it('máy chủ trả 403 thì quản trị viên cũng thấy trang 403, không gọi API email', async () => {
+  api('get', URL, fail(403, 'FORBIDDEN'));
+  renderApp('/requests/7', users.ADMIN);
+  expect(await screen.findByRole('heading', { name: 'Không thể truy cập trang này' })).toBeInTheDocument();
+});
+
+it('hồ sơ Chờ xử lý đã qua giờ vẫn hủy được, hồ sơ Đã duyệt thì không', async () => {
+  await open(requestDetail({ startsAt: fromNow(-2), endsAt: fromNow(-1.9) }));
+  expect(screen.getByRole('button', { name: 'Hủy hồ sơ' })).toBeInTheDocument();
+  cleanup();
+  await open(requestDetail({ status: 'APPROVED', startsAt: fromNow(-2), endsAt: fromNow(-1.9) }));
   expect(screen.queryByRole('button', { name: 'Hủy hồ sơ' })).not.toBeInTheDocument();
 });

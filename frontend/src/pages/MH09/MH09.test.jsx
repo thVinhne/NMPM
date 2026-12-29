@@ -86,3 +86,15 @@ it('hồ sơ ngoài phạm vi mở trang 403', async () => {
   renderApp('/staff/requests/7', users.STAFF);
   expect(await screen.findByRole('heading', { name: 'Không thể truy cập trang này' })).toBeInTheDocument();
 });
+
+it('phòng hiện tại không lặp trong danh sách khi máy chủ gợi ý lại nó', async () => {
+  const suggestions = [{ ...roomRef(1, 'D101'), capacity: 70, equipment: [] }, { ...roomRef(5, 'F101'), capacity: 80, equipment: [] }];
+  const { user } = await open([FREE, { result: 'CONFLICT', conflicts: [], suggestions }]);
+  api('get', '/api/rooms', { items: [{ ...roomRef(6, 'G101'), capacity: 80, status: 'ACTIVE' }] });
+  await screen.findByText('Không xung đột');
+  await user.click(screen.getByRole('button', { name: 'Tìm phòng thay thế' }));
+  await screen.findByRole('option', { name: /G101/ });
+  await user.selectOptions(screen.getByLabelText('Phòng sẽ cấp'), '6');
+  await screen.findByRole('option', { name: /F101.*gợi ý/ });
+  expect(screen.getAllByRole('option', { name: /D101/ })).toHaveLength(1);
+});

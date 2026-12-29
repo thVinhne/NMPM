@@ -26,7 +26,11 @@ export function ConflictPanel({ request, room, onRoomChange, onResult }) {
   const fresh = !check.loading && !check.error && check.data?.roomId === room.id ? check.data : null;
   const outcome = fresh?.result ?? null;
   useEffect(() => { onResult(outcome); }, [outcome, onResult]);
-  useEffect(() => { if (fresh?.suggestions.length) setSuggestions(fresh.suggestions); }, [fresh]);
+  // Phòng hiện tại luôn đứng riêng đầu danh sách, không lặp lại trong phần gợi ý.
+  const currentId = request.currentRoom.id;
+  useEffect(() => {
+    if (fresh?.suggestions.length) setSuggestions(fresh.suggestions.filter(({ id }) => id !== currentId));
+  }, [fresh, currentId]);
 
   const others = (allRooms.data?.items ?? []).filter(({ id, capacity }) => capacity >= request.attendeeCount
     && id !== request.currentRoom.id && !suggestions.some((item) => item.id === id));

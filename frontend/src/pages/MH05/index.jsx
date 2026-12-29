@@ -13,6 +13,7 @@ import { useServerClock } from '../../hooks/useServerClock.js';
 import { useBookingDraft } from '../../state/bookingDraft.jsx';
 import { formatRange } from '../../utils/datetime.js';
 import { equipmentText, roomTitle } from '../../utils/labels.js';
+import { newUuid } from '../../utils/uuid.js';
 import { HoldBanner } from './HoldBanner.jsx';
 
 const LIMITS = { unitName: ['đơn vị', 100], activityName: ['tên hoạt động', 100], purpose: ['mục đích sử dụng', 500] };
@@ -73,7 +74,7 @@ function RequestForm({ hold, onSubmitted }) {
     };
     const key = JSON.stringify(content);
     // Cùng nội dung thì giữ mã thao tác cũ, nhờ vậy gửi lại không tạo hồ sơ thứ hai.
-    const operation = draft.operation?.key === key ? draft.operation : { key, id: crypto.randomUUID() };
+    const operation = draft.operation?.key === key ? draft.operation : { key, id: newUuid() };
     update({ operation });
     try {
       const request = await apiFetch('/api/requests', { method: 'POST', body: { ...content, operationId: operation.id } });

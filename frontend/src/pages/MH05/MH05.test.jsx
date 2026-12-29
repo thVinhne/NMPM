@@ -99,3 +99,17 @@ it('Bỏ đăng ký trả phòng sau khi xác nhận', async () => {
   await waitFor(() => expect(JSON.parse(sessionStorage.getItem('booking-draft-1')).hold).toBeNull());
   expect(calls).toHaveLength(1);
 });
+
+it('gửi được hồ sơ khi trình duyệt không có crypto.randomUUID (trang HTTP ngoài localhost)', async () => {
+  const calls = api('post', '/api/requests', CREATED);
+  const user = await open();
+  await review(user);
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+  try {
+    await user.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    expect(await screen.findByRole('heading', { name: 'Đã tiếp nhận hồ sơ' })).toBeInTheDocument();
+  } finally {
+    delete crypto.randomUUID;
+  }
+  expect(calls[0].body.operationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});

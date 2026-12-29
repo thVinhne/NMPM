@@ -112,3 +112,10 @@ it('ghi nhận sự cố ở phòng ngoài phạm vi báo cạnh ô Phòng', asy
   await user.click(dialog.getByRole('button', { name: 'Xác nhận ghi nhận' }));
   expect(await dialog.findByText(/nằm ngoài phạm vi được giao/)).toBeInTheDocument();
 });
+
+it('hồ sơ đã qua giờ sử dụng thì không còn nút đổi phòng', async () => {
+  await open({ impacts: [[{ ...impact, startsAt: fromNow(-2), endsAt: fromNow(-1.9) }]] });
+  const card = await screen.findByRole('article', { name: 'Hồ sơ HS-7' });
+  expect(within(card).queryByRole('button', { name: 'Đổi phòng' })).not.toBeInTheDocument();
+  expect(card).toHaveTextContent('Đã qua giờ sử dụng nên không đổi phòng được.');
+});

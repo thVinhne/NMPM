@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Button, Paper, Stack, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
-import { apiFetch } from '../../api/client.js';
+import { apiFetch, serverNow } from '../../api/client.js';
 import { requestMessageOf } from '../../api/messages.js';
 import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
 import { ErrorAlert } from '../../components/ErrorAlert.jsx';
@@ -83,6 +83,8 @@ function ChangeRoom({ impact, equipment, onChanged }) {
 export function AffectedRequestCard({ impact, equipment, onChanged }) {
   const [open, setOpen] = useState(false);
   const approved = impact.requestStatus === 'APPROVED';
+  // Máy chủ từ chối đổi phòng cho hồ sơ đã kết thúc.
+  const ended = new Date(impact.endsAt) <= serverNow();
   return (
     <Paper component="article" variant="outlined" sx={{ p: 2 }} aria-label={`Hồ sơ ${impact.requestCode}`}>
       <Stack spacing={1.5}>
@@ -93,8 +95,9 @@ export function AffectedRequestCard({ impact, equipment, onChanged }) {
         <Typography>{formatRange(impact.startsAt, impact.endsAt)} · Phòng {impact.room.code}</Typography>
         <Typography variant="body2" color="text.secondary">Nguyên nhân: {impact.summary}</Typography>
         {!approved && <div><Button component={Link} to={`/staff/requests/${impact.requestId}`}>Mở hồ sơ để xét duyệt</Button></div>}
-        {approved && !open && <div><Button variant="outlined" onClick={() => setOpen(true)}>Đổi phòng</Button></div>}
-        {approved && open && <ChangeRoom impact={impact} equipment={equipment} onChanged={onChanged} />}
+        {approved && ended && <Typography variant="body2" color="text.secondary">Đã qua giờ sử dụng nên không đổi phòng được.</Typography>}
+        {approved && !ended && !open && <div><Button variant="outlined" onClick={() => setOpen(true)}>Đổi phòng</Button></div>}
+        {approved && !ended && open && <ChangeRoom impact={impact} equipment={equipment} onChanged={onChanged} />}
       </Stack>
     </Paper>
   );
