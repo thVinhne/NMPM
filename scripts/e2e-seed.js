@@ -19,7 +19,8 @@ const { migrate } = await import('../backend/db/migrate.js');
 const { resetDb } = await import('../backend/tests/helpers/db.js');
 const { loadPa04Fixture } = await import('../backend/tests/helpers/pa04.js');
 
-const COVERAGE_DAYS = 14;
+// Ngày đặt cách hôm nay 7–14 ngày: tính cả hôm nay thì cần 15 ngày để phủ tới ngày +14.
+const COVERAGE_DAYS = 15;
 
 try {
   const applied = await migrate();

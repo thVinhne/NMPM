@@ -5,6 +5,7 @@ import { pool, query } from '../../src/config/db.js';
 import { deriveBuildingAndFloor, parseRoomsFile } from '../../db/seed/rooms.js';
 import { runSeed } from '../../db/seed/seed.js';
 import { rebuildTestDb, resetDb } from '../helpers/db.js';
+import { createAccount } from '../helpers/fixtures.js';
 
 const ROOMS_FILE = fileURLToPath(new URL('../../../docs/data/rooms-linh-trung.md', import.meta.url));
 const config = { adminEmail: 'Admin@Example.com', adminPassword: 'Admin@12345' };
@@ -128,6 +129,14 @@ describe('runSeed', () => {
     await runSeed({ config, roomsFile: ROOMS_FILE });
     const { rows } = await query("SELECT capacity FROM room WHERE code = 'E104'");
     expect(rows[0].capacity).toBe(999);
+  });
+
+  it('ném lỗi và không ghi gì khi ADMIN_EMAIL thuộc tài khoản không phải quản trị viên', async () => {
+    await createAccount({ email: 'admin@example.com', role: 'APPLICANT' });
+    await expect(runSeed({ config, roomsFile: ROOMS_FILE })).rejects.toThrow(/ADMIN_EMAIL/);
+    expect(await count('account')).toBe(1);
+    expect(await count('room')).toBe(0);
+    expect(await count('app_config')).toBe(0);
   });
 
   it('ném lỗi và không ghi gì khi thiếu ADMIN_EMAIL hoặc ADMIN_PASSWORD', async () => {

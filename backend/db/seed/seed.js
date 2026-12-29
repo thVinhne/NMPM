@@ -34,7 +34,10 @@ export async function runSeed({ config, roomsFile = DEFAULT_ROOMS_FILE }) {
       [adminEmail, passwordHash],
       client,
     );
-    const admin = await query('SELECT id FROM account WHERE lower(email) = $1', [adminEmail], client);
+    const admin = await query('SELECT id, role FROM account WHERE lower(email) = $1', [adminEmail], client);
+    if (admin.rows[0].role !== 'ADMIN') {
+      throw new Error(`ADMIN_EMAIL (${adminEmail}) đã thuộc tài khoản không phải quản trị viên`);
+    }
 
     await query(
       `INSERT INTO campus (code, name) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
